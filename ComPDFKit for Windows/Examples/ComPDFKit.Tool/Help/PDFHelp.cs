@@ -70,9 +70,10 @@ namespace ComPDFKit.Tool.Help
                 if (textPage != null)
                 {
                     CRect wordRect = new CRect();
+                    List<CPoint> pointList = new List<CPoint>();
                    string Word =  textPage.GetSelectionForWordAtPos(
                          DataConversionForWPF.PointConversionForCPoint(startPoint), 
-                        new CPoint(5, 5), ref wordRect);
+                        new CPoint(5, 5), ref wordRect, ref pointList);
                     uiRect= DataConversionForWPF.CRectConversionForRect(wordRect);
                     return Word;
                 }

@@ -32,6 +32,12 @@ namespace ComPDFKit.Tool.DrawTool
 
         #region Attributes
 
+        private const int PolygonCloudPreviewRefreshIntervalMs = 150;
+        private const double PolygonCloudPreviewRefreshDistance = 8;
+
+        private DateTime lastPolygonCloudPreviewRefreshTime = DateTime.MinValue;
+        private Point lastPolygonCloudPreviewRefreshPoint = new Point(double.NaN, double.NaN);
+
         /// <summary>
         /// Indicates whether proportional scaling is required
         /// </summary>
@@ -243,6 +249,7 @@ namespace ComPDFKit.Tool.DrawTool
             cPDFAnnotation = cPDFPage.CreateAnnot(annotType);
             if (cPDFAnnotation != null)
             {
+                ResetPolygonCloudPreviewRefresh();
                 cPDFAnnotation.SetCreationDate(PDFHelp.GetCurrentPdfTime());
                 cPDFAnnotation.SetModifyDate(PDFHelp.GetCurrentPdfTime());
                 List<CPDFAnnotation> annotList = cPDFPage.GetAnnotations();
@@ -312,9 +319,44 @@ namespace ComPDFKit.Tool.DrawTool
                 cPDFAnnotation = null;
                 inkDrawPoints.Clear();
                 drawPoints.Clear();
+                ResetPolygonCloudPreviewRefresh();
                 return DpiHelper.StandardRectToPDFRect(standardRect);
             }
             return new Rect();
+        }
+
+        private void ResetPolygonCloudPreviewRefresh()
+        {
+            lastPolygonCloudPreviewRefreshTime = DateTime.MinValue;
+            lastPolygonCloudPreviewRefreshPoint = new Point(double.NaN, double.NaN);
+        }
+
+        private bool ShouldRefreshPolygonCloudPreview(Point currentPoint)
+        {
+            DateTime now = DateTime.UtcNow;
+            if (lastPolygonCloudPreviewRefreshTime == DateTime.MinValue ||
+                double.IsNaN(lastPolygonCloudPreviewRefreshPoint.X) ||
+                double.IsNaN(lastPolygonCloudPreviewRefreshPoint.Y))
+            {
+                lastPolygonCloudPreviewRefreshTime = now;
+                lastPolygonCloudPreviewRefreshPoint = currentPoint;
+                return true;
+            }
+
+            if ((now - lastPolygonCloudPreviewRefreshTime).TotalMilliseconds < PolygonCloudPreviewRefreshIntervalMs)
+            {
+                return false;
+            }
+
+            Vector moveVector = currentPoint - lastPolygonCloudPreviewRefreshPoint;
+            if (moveVector.Length < PolygonCloudPreviewRefreshDistance)
+            {
+                return false;
+            }
+
+            lastPolygonCloudPreviewRefreshTime = now;
+            lastPolygonCloudPreviewRefreshPoint = currentPoint;
+            return true;
         }
 
         public override void Draw()
@@ -1127,9 +1169,12 @@ namespace ComPDFKit.Tool.DrawTool
                         cPoints.Add(DataConversionForWPF.PointConversionForCPoint(DpiHelper.StandardPointToPDFPoint(item)));
                     }
 
-                    polygonAnnot.SetPoints(cPoints);
-                    polygonAnnot.UpdateAp();
-                    cPDFViewer.UpdateAnnotFrame();
+                    if (ShouldRefreshPolygonCloudPreview(checkPoint))
+                    {
+                        polygonAnnot.SetPoints(cPoints);
+                        polygonAnnot.UpdateAp();
+                        cPDFViewer.UpdateAnnotFrame();
+                    }
                 }
                 else
                 {

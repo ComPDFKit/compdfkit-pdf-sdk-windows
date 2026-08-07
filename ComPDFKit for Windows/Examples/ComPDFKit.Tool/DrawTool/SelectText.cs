@@ -75,6 +75,7 @@ namespace ComPDFKit.Tool.DrawTool
 
         private TextSelectInfo textInfo { get; set; } = new TextSelectInfo();
         private TextSelectInfo searchInfo { get; set; } = new TextSelectInfo();
+        private CPDFViewer _viewer;
 
         /// <summary>
         ///Identify whether the text selection effect is being drawn
@@ -261,6 +262,7 @@ namespace ComPDFKit.Tool.DrawTool
 
         public void Draw(CPDFViewer cPDFViewer)
         {
+            _viewer = cPDFViewer;
             Dispatcher.Invoke(() =>
             {
                 drawDC = Open();
@@ -272,6 +274,7 @@ namespace ComPDFKit.Tool.DrawTool
 
         public void CleanDraw(CPDFViewer cPDFViewer)
         {
+            _viewer = cPDFViewer;
             Dispatcher.Invoke(() =>
             {
                 drawDC = Open();
@@ -282,7 +285,11 @@ namespace ComPDFKit.Tool.DrawTool
 
         public override void Draw()
         {
-
+            if (_viewer == null) return;
+            drawDC = Open();
+            DrawSelectRange(drawDC, textInfo, _viewer);
+            DrawSelectRange(drawDC, searchInfo, _viewer);
+            Present();
         }
 
         private void DrawSelectRange(DrawingContext dc, TextSelectInfo SelectTextItem, CPDFViewer cPDFViewer)

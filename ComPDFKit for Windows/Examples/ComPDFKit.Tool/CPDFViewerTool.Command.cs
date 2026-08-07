@@ -332,7 +332,7 @@ namespace ComPDFKit.Tool
                     if (lastPDFEditArgsList.Count > 0)
                     {
                         PastePDFEditData(out editType);
-                        PDFViewer.UpdateRenderFrame();
+                        PDFViewer.UpdateRenderFrame(selectedEditPageIndex);
                     }
                     break;
                 case "PasteWithoutStyle":
@@ -340,7 +340,7 @@ namespace ComPDFKit.Tool
                     if (lastPDFEditArgsList.Count > 0)
                     {
                         PastePDFEditData(out editType, false);
-                        PDFViewer.UpdateRenderFrame();
+                        PDFViewer.UpdateRenderFrame(selectedEditPageIndex);
                     }
                     break;
                 case "SelectAll":
@@ -585,6 +585,7 @@ namespace ComPDFKit.Tool
         private void DelPDFEditData(out CPDFEditType editType)
         {
             editType = CPDFEditType.None;
+            bool needsRenderFrame = true;
             if (currentEditAreaObject != null)
             {
                 GroupHistory groupHistory = new GroupHistory();
@@ -600,6 +601,7 @@ namespace ComPDFKit.Tool
                     if (!selectAllCharsForLine)
                     {
                         DeleteChars();
+                        needsRenderFrame = false;
                     }
                     else
                     {
@@ -622,8 +624,8 @@ namespace ComPDFKit.Tool
                 if (PDFViewer != null && PDFViewer.UndoManager != null)
                 {
                     PDFViewer.UndoManager.AddHistory(groupHistory);
-                    //After removing the data, you need to get the data again.
-                    PDFViewer.UpdateRenderFrame();
+                    if (needsRenderFrame)
+                        PDFViewer.UpdateRenderFrame(currentEditAreaObject.PageIndex);
                 }
             }
             else
@@ -674,7 +676,7 @@ namespace ComPDFKit.Tool
                         {
                             PDFViewer.UndoManager.AddHistory(groupHistory);
                             //After removing the data, you need to get the data again.
-                            PDFViewer.UpdateRenderFrame();
+                            PDFViewer.UpdateRenderFrame(multiPage);
                         }
                     }
 
@@ -955,7 +957,6 @@ namespace ComPDFKit.Tool
                     }
                 }
 
-                editPage.EndEdit();
             }
         }
 
@@ -970,7 +971,7 @@ namespace ComPDFKit.Tool
 
                 textArea.SelectAllChars();
                 editType = CPDFEditType.EditText;
-                PDFViewer.UpdateRenderFrame();
+                PDFViewer.UpdateRenderFrame(currentEditAreaObject.PageIndex);
             }
         }
 
@@ -1657,7 +1658,7 @@ namespace ComPDFKit.Tool
                             CPDFStampAnnotation stampAnnot;
                             if (stampParam.StampType == C_STAMP_TYPE.IMAGE_STAMP)
                             {
-                                stampAnnot = CPDFAnnotation.AddCopyAnnotToPage(cPDFDocument, cPDFPage, stampParam.CopyImageAnnot) as CPDFStampAnnotation;
+                                stampAnnot = CPDFAnnotation.AddCopyAnnotToPage(cPDFPage, stampParam.CopyImageAnnot) as CPDFStampAnnotation;
                             }
                             else
                             {

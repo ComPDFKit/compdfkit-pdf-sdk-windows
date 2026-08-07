@@ -64,16 +64,17 @@ namespace ComPDFKit.Controls.Edit
         #region UI
         public void SetPDFTextEditData(List<TextEditParam> newEvents)
         {
-            EditEvents = newEvents.Where(newEvent => newEvent.EditIndex >= 0 && newEvent.EditType == CPDFEditType.EditText).ToList();
+            EditEvents = newEvents.Where(newEvent => newEvent.EditType == CPDFEditType.EditText).ToList();
             TextEditParam defaultEvent = EditEvents.FirstOrDefault();
             if (EditEvents.Count > 0)
             {
                 GetTextArea(out List<CPDFEditTextArea> textArea, out CPDFPage pdfPage, out CPDFEditPage editPage);
 
                 List<string> sysfontList = new List<string>();
-                if (textArea != null)
+                CPDFEditTextArea firstTextArea = textArea.FirstOrDefault();
+                if (firstTextArea != null)
                 {
-                    sysfontList = textArea.FirstOrDefault().GetFontList();
+                    sysfontList = firstTextArea.GetFontList();
                 }
                 if (sysfontList.Count == 0)
                 {
@@ -103,6 +104,8 @@ namespace ComPDFKit.Controls.Edit
                         defaultEvent.FontColor[1],
                         defaultEvent.FontColor[2]));
                 }
+
+                chkRTLReadingOrder.IsChecked = defaultEvent.ReadingOrder == CReadingOrderType.RightToLeft;
             }
         }
 
@@ -147,7 +150,10 @@ namespace ComPDFKit.Controls.Edit
             FontOpacitySlider.Tag = "true";
             GetTextArea(out List<CPDFEditTextArea> textAreas, out CPDFPage pdfPage, out CPDFEditPage editPage);
             if (textAreas.Count == 0 || pdfPage == null || editPage == null)
+            {
+                TryUpdateTextCreateParam(param => param.Transparency = (byte)(FontOpacitySlider.Value * 255));
                 return;
+            }
 
             if (ToolView.CurrentEditAreaObject() != null)
             {
@@ -196,13 +202,14 @@ namespace ComPDFKit.Controls.Edit
                 ToolView.GetCPDFViewer()?.UpdateRenderFrame();
             }
 
-            editPage.EndEdit();
+            
             if (EditEvents.Count > 0 && textAreas.Count > 0)
             {
                 EditEvents.FirstOrDefault().Transparency = (byte)(FontOpacitySlider.Value * 255);
                 DefaultSettingParam defaultSettingParam = ToolView.GetDefaultSettingParam();
                 defaultSettingParam.SetPDFEditParamm(EditEvents.FirstOrDefault());
             }
+            RestoreTextEditFocus();
         }
 
         private void SliderOpacity_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -219,7 +226,10 @@ namespace ComPDFKit.Controls.Edit
 
             GetTextArea(out List<CPDFEditTextArea> textAreas, out CPDFPage pdfPage, out CPDFEditPage editPage);
             if (textAreas.Count == 0 || pdfPage == null || editPage == null)
+            {
+                TryUpdateTextCreateParam(param => param.Transparency = (byte)(FontOpacitySlider.Value * 255));
                 return;
+            }
 
             if (ToolView.CurrentEditAreaObject() != null)
             {
@@ -268,12 +278,16 @@ namespace ComPDFKit.Controls.Edit
                 ToolView.GetCPDFViewer()?.UpdateRenderFrame();
             }
 
-            editPage.EndEdit();
+            
             if (EditEvents?.Count > 0 && textAreas.Count > 0)
             {
                 EditEvents.FirstOrDefault().Transparency = (byte)(FontOpacitySlider.Value * 255);
                 DefaultSettingParam defaultSettingParam = ToolView.GetDefaultSettingParam();
                 defaultSettingParam.SetPDFEditParamm(EditEvents.FirstOrDefault());
+            }
+            if (!FontOpacitySlider.IsMouseCaptureWithin)
+            {
+                RestoreTextEditFocus();
             }
         }
 
@@ -315,7 +329,10 @@ namespace ComPDFKit.Controls.Edit
         {
             GetTextArea(out List<CPDFEditTextArea> textAreas, out CPDFPage pdfPage, out CPDFEditPage editPage);
             if (textAreas.Count == 0 || pdfPage == null || editPage == null)
+            {
+                TryUpdateTextCreateParam(param => param.FontSize = e);
                 return;
+            }
 
             if (ToolView.CurrentEditAreaObject() != null)
             {
@@ -364,13 +381,14 @@ namespace ComPDFKit.Controls.Edit
                 ToolView.GetCPDFViewer()?.UpdateRenderFrame();
             }
 
-            editPage.EndEdit();
+            
             if (EditEvents.Count > 0 && textAreas.Count > 0)
             {
                 EditEvents.FirstOrDefault().FontSize = e;
                 DefaultSettingParam defaultSettingParam = ToolView.GetDefaultSettingParam();
                 defaultSettingParam.SetPDFEditParamm(EditEvents.FirstOrDefault());
             }
+            RestoreTextEditFocus();
 
             //if (EditMultiEvents != null)
             //{
@@ -387,7 +405,13 @@ namespace ComPDFKit.Controls.Edit
             SolidColorBrush newBrush = FontColorUI.Brush as SolidColorBrush;
             GetTextArea(out List<CPDFEditTextArea> textAreas, out CPDFPage pdfPage, out CPDFEditPage editPage);
             if (textAreas.Count == 0 || pdfPage == null || editPage == null)
+            {
+                if (newBrush != null)
+                {
+                    TryUpdateTextCreateParam(param => param.FontColor = new byte[] { newBrush.Color.R, newBrush.Color.G, newBrush.Color.B });
+                }
                 return;
+            }
 
             if (ToolView.CurrentEditAreaObject() != null)
             {
@@ -436,7 +460,7 @@ namespace ComPDFKit.Controls.Edit
                 }
             }
 
-            editPage.EndEdit();
+            
             if (EditEvents.Count > 0 && newBrush != null)
             {
                 byte[] Color = new byte[3];
@@ -447,13 +471,17 @@ namespace ComPDFKit.Controls.Edit
                 DefaultSettingParam defaultSettingParam = ToolView.GetDefaultSettingParam();
                 defaultSettingParam.SetPDFEditParamm(EditEvents.FirstOrDefault());
             }
+            RestoreTextEditFocus();
         }
 
         private void TextAlignUI_TextAlignChanged(object sender, TextAlignType e)
         {
             GetTextArea(out List<CPDFEditTextArea> textAreas, out CPDFPage pdfPage, out CPDFEditPage editPage);
             if (textAreas.Count == 0 || pdfPage == null || editPage == null)
+            {
+                TryUpdateTextCreateParam(param => param.TextAlign = e);
                 return;
+            }
 
             if (ToolView.CurrentEditAreaObject() != null)
             {
@@ -505,13 +533,14 @@ namespace ComPDFKit.Controls.Edit
                 ToolView.GetCPDFViewer()?.UpdateRenderFrame();
             }
 
-            editPage.EndEdit();
+            
             if (EditEvents.Count > 0 && textAreas.Count > 0)
             {
                 EditEvents.FirstOrDefault().TextAlign = e;
                 DefaultSettingParam defaultSettingParam = ToolView.GetDefaultSettingParam();
                 defaultSettingParam.SetPDFEditParamm(EditEvents.FirstOrDefault());
             }
+            RestoreTextEditFocus();
 
             //if (EditMultiEvents != null)
             //{
@@ -527,7 +556,10 @@ namespace ComPDFKit.Controls.Edit
         {
             GetTextArea(out List<CPDFEditTextArea> textAreas, out CPDFPage pdfPage, out CPDFEditPage editPage);
             if (textAreas.Count == 0 || pdfPage == null || editPage == null)
+            {
+                TryUpdateTextCreateParam(param => param.IsItalic = e);
                 return;
+            }
 
             if (ToolView.CurrentEditAreaObject() != null)
             {
@@ -576,13 +608,14 @@ namespace ComPDFKit.Controls.Edit
                 ToolView.GetCPDFViewer()?.UpdateRenderFrame();
             }
 
-            editPage.EndEdit();
+            
             if (EditEvents.Count > 0 && textAreas.Count > 0)
             {
                 EditEvents.FirstOrDefault().IsItalic = e;
                 DefaultSettingParam defaultSettingParam = ToolView.GetDefaultSettingParam();
                 defaultSettingParam.SetPDFEditParamm(EditEvents.FirstOrDefault());
             }
+            RestoreTextEditFocus();
 
             //if (EditMultiEvents != null)
             //{
@@ -598,7 +631,10 @@ namespace ComPDFKit.Controls.Edit
         {
             GetTextArea(out List<CPDFEditTextArea> textAreas, out CPDFPage pdfPage, out CPDFEditPage editPage);
             if (textAreas.Count == 0 || pdfPage == null || editPage == null)
+            {
+                TryUpdateTextCreateParam(param => param.IsBold = e);
                 return;
+            }
 
             if (ToolView.CurrentEditAreaObject() != null)
             {
@@ -647,13 +683,14 @@ namespace ComPDFKit.Controls.Edit
                 ToolView.GetCPDFViewer()?.UpdateRenderFrame();
             }
 
-            editPage.EndEdit();
+            
             if (EditEvents.Count > 0 && textAreas.Count > 0)
             {
                 EditEvents.FirstOrDefault().IsBold = e;
                 DefaultSettingParam defaultSettingParam = ToolView.GetDefaultSettingParam();
                 defaultSettingParam.SetPDFEditParamm(EditEvents.FirstOrDefault());
             }
+            RestoreTextEditFocus();
 
             //if (EditMultiEvents != null)
             //{
@@ -667,9 +704,17 @@ namespace ComPDFKit.Controls.Edit
 
         private void TextStyleUI_TextFontChanged(object sender, string e)
         {
+            if (string.IsNullOrEmpty(e))
+            {
+                return;
+            }
+
             GetTextArea(out List<CPDFEditTextArea> textAreas, out CPDFPage pdfPage, out CPDFEditPage editPage);
             if (textAreas.Count == 0 || pdfPage == null || editPage == null)
+            {
+                TryUpdateTextCreateParam(param => param.FontName = e);
                 return;
+            }
 
             if (ToolView.CurrentEditAreaObject() != null)
             {
@@ -718,13 +763,14 @@ namespace ComPDFKit.Controls.Edit
                 ToolView.GetCPDFViewer()?.UpdateRenderFrame();
             }
 
-            editPage.EndEdit();
+            
             if (EditEvents.Count > 0 && textAreas.Count > 0)
             {
                 EditEvents.FirstOrDefault().FontName = e;
                 DefaultSettingParam defaultSettingParam = ToolView.GetDefaultSettingParam();
                 defaultSettingParam.SetPDFEditParamm(EditEvents.FirstOrDefault());
             }
+            RestoreTextEditFocus();
 
             //if (EditMultiEvents != null)
             //{
@@ -744,6 +790,7 @@ namespace ComPDFKit.Controls.Edit
                 if (double.TryParse(selectItem.Content.ToString().TrimEnd('%'), out double newOpacity))
                 {
                     FontOpacitySlider.Value = newOpacity / 100.0;
+                    RestoreTextEditFocus();
                 }
             }
         }
@@ -804,7 +851,8 @@ namespace ComPDFKit.Controls.Edit
                 ToolView.GetCPDFViewer()?.UpdateRenderFrame();
             }
 
-            editPage.EndEdit();
+            
+            RestoreTextEditFocus();
         }
 
         private void TextMarkupUI_TextStrikethroughChanged(object sender, bool e)
@@ -863,12 +911,43 @@ namespace ComPDFKit.Controls.Edit
                 ToolView.GetCPDFViewer()?.UpdateRenderFrame();
             }
 
-            editPage.EndEdit();
+            
+            RestoreTextEditFocus();
         }
 
         #endregion
 
         #region Text Edit
+        private void RestoreTextEditFocus()
+        {
+            if (ToolView?.CurrentEditAreaObject() == null)
+            {
+                return;
+            }
+
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (ToolView?.CurrentEditAreaObject() != null)
+                {
+                    ToolView.Focus();
+                    ToolView.DrawSelectedEditAreaForIndex();
+                }
+            }), System.Windows.Threading.DispatcherPriority.ContextIdle);
+        }
+
+        private bool TryUpdateTextCreateParam(Action<TextEditParam> updateAction)
+        {
+            TextEditParam editEvent = EditEvents?.FirstOrDefault();
+            if (editEvent == null || editEvent.EditIndex >= 0 || editEvent.EditType != CPDFEditType.EditText || updateAction == null)
+            {
+                return false;
+            }
+
+            updateAction(editEvent);
+            ToolView?.GetDefaultSettingParam()?.SetPDFEditParamm(editEvent);
+            return true;
+        }
+
         private void GetTextArea(out List<CPDFEditTextArea> textAreas, out CPDFPage pdfPage, out CPDFEditPage editPage)
         {
             textAreas = new List<CPDFEditTextArea>();
@@ -890,9 +969,12 @@ namespace ComPDFKit.Controls.Edit
                     List<CPDFEditArea> editAreas = editPage.GetEditAreaList();
                     foreach (TextEditParam editEvent in EditEvents)
                     {
-                        if (editAreas != null && editAreas.Count > editEvent.EditIndex)
+                        if (editEvent.EditIndex >= 0 &&
+                            editAreas != null &&
+                            editAreas.Count > editEvent.EditIndex &&
+                            editAreas[editEvent.EditIndex] is CPDFEditTextArea textArea)
                         {
-                            textAreas.Add(editAreas[editEvent.EditIndex] as CPDFEditTextArea);
+                            textAreas.Add(textArea);
                         }
                     }
                 }
@@ -907,6 +989,46 @@ namespace ComPDFKit.Controls.Edit
         private void chkMulti_Click(object sender, RoutedEventArgs e)
         {
             ToolView.SetIsMultiSelected((e.Source as CheckBox).IsChecked.GetValueOrDefault());
+            RestoreTextEditFocus();
+        }
+
+        private void chkRTLReadingOrder_Click(object sender, RoutedEventArgs e)
+        {
+            bool isRTL = (e.Source as CheckBox).IsChecked.GetValueOrDefault();
+            GetTextArea(out List<CPDFEditTextArea> textAreas, out CPDFPage pdfPage, out CPDFEditPage editPage);
+            if (textAreas.Count == 0 || pdfPage == null || editPage == null)
+            {
+                TryUpdateTextCreateParam(param => param.ReadingOrder = isRTL ? CReadingOrderType.RightToLeft : CReadingOrderType.LeftToRight);
+                return;
+            }
+
+            GroupHistory groupHistory = new GroupHistory();
+            foreach (CPDFEditTextArea textArea in textAreas)
+            {
+                CReadingOrderType readingOrder = isRTL ? CReadingOrderType.RightToLeft : CReadingOrderType.LeftToRight;
+                if (textArea.SetReadingOrder(readingOrder))
+                {
+                    PDFEditHistory editHistory = new PDFEditHistory();
+                    editHistory.EditPage = editPage;
+                    editHistory.PageIndex = pdfPage.PageIndex;
+                    groupHistory.Histories.Add(editHistory);
+                }
+            }
+
+            if (groupHistory.Histories.Count > 0)
+            {
+                ToolView.GetCPDFViewer()?.UndoManager.AddHistory(groupHistory);
+                ToolView.GetCPDFViewer()?.UpdateRenderFrame();
+            }
+
+            
+            if (EditEvents.Count > 0 && textAreas.Count > 0)
+            {
+                EditEvents.FirstOrDefault().ReadingOrder = isRTL ? CReadingOrderType.RightToLeft : CReadingOrderType.LeftToRight;
+                DefaultSettingParam defaultSettingParam = ToolView.GetDefaultSettingParam();
+                defaultSettingParam.SetPDFEditParamm(EditEvents.FirstOrDefault());
+            }
+            RestoreTextEditFocus();
         }
 
         private void chkEditPen_Click(object sender, RoutedEventArgs e)
@@ -926,6 +1048,7 @@ namespace ComPDFKit.Controls.Edit
             ShowBorder = ToolView.GetEditPen() == null || ToolView.GetEditPen().Thickness != 0;
 
             ToolView.GetCPDFViewer().UpdateRenderFrame();
+            RestoreTextEditFocus();
         }
 
         protected bool UpdateProper<T>(ref T properValue,

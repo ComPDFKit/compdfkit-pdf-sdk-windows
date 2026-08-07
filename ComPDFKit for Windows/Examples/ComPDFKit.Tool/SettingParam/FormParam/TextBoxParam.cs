@@ -10,6 +10,7 @@ namespace ComPDFKit.Tool
         {
             CurrentType = C_ANNOTATION_TYPE.C_ANNOTATION_WIDGET;
             WidgetType = C_WIDGET_TYPE.WIDGET_TEXTFIELD;
+            FontSize = 12;
         }
 
 		public string Text { get; set; } = string.Empty;

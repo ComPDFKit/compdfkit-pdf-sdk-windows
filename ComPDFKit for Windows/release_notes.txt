@@ -1,7 +1,23 @@
+*** Release Date: Aug 7, 2026 *** 
+Version 3.0.0
+- New Features
+1. PDF core technology upgrade, more stable and efficient performance.
+2. PDF page display is optimized and smoother.
+
+*** Release Date: May 15, 2026 *** 
+Version 2.4.6
+- New Features
+1. Added Arabic language support for text editing and FreeText annotations.
+2. Enabled annotation comparison for document comparison functionality.
+3. Added support for retrieving document component composition ratio.
+
+- Issues Addressed
+1. Fixed the issue where incorrect certificate information was retrieved from digital signatures.
+
 *** Release Date: June 26, 2025 *** 
 Version 2.4.3
 - Issues Addressed
-1. Fixed a crash issue when exporting annotation files in certain documents
+1. Fixed a crash issue when exporting annotation files in certain documents.
 
 *** Release Date: Mar 28, 2025 *** 
 Version 2.4.0

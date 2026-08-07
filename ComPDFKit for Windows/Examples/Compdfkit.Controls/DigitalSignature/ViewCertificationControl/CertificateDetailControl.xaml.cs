@@ -168,7 +168,10 @@ namespace ComPDFKit.Controls.PDFControl
 
             foreach (var access in certificate.AuthorityInfoAccess)
             {
-                authorityInfoAccess += access + "\n";
+                foreach(var key in access.Keys)
+                {
+                    authorityInfoAccessText += key + ": " + access[key] + "\n";
+                }
             }
 
             foreach (var crl in certificate.CRLDistributionPoints)
@@ -192,7 +195,7 @@ namespace ComPDFKit.Controls.PDFControl
             CertificatePolicy = certificatePolicyText;
             CrlDistributionPoint = crlDistributionPointText;
             X509Data = certificate.X509Data;
-            AuthorityInfoAccess = authorityInfoAccess;
+            AuthorityInfoAccess = authorityInfoAccessText;
             AuthorityKeyIdentifier = certificate.AuthorityKeyIdentifier;
             SubjectKeyIdentifier = certificate.SubjectKeyIdentifier;
             BasicConstraints = certificate.BasicConstraints;

@@ -20,6 +20,7 @@ namespace ComPDFKit.Controls.Comparison
         public event EventHandler ExitCompareEvent;
         public PDFViewControl pdfViewerCtrl { get; set; }
         private bool HasSaved { get; set; }
+        private bool _isClosed;
         public CompareOverwriteResultControl()
         {
             InitializeComponent();
@@ -27,11 +28,31 @@ namespace ComPDFKit.Controls.Comparison
         
         private void CloseLeave()
         {
+            ReleaseCompareDocuments();
             if (pdfViewerCtrl != null)
             {
                 ExitCompareEvent?.Invoke(null,null);
             }
         }
+
+        private void ReleaseCompareDocuments()
+        {
+            if (_isClosed)
+            {
+                return;
+            }
+
+            _isClosed = true;
+
+            OverwriteViewer?.CloseDocument();
+            LeftDoc?.Release();
+            RightDoc?.Release();
+
+            CompareDoc = null;
+            LeftDoc = null;
+            RightDoc = null;
+        }
+
         private void Close_MouseLeftDown(object sender, RoutedEventArgs e)
         {
             CloseConfirmGrid.Visibility = Visibility.Visible;

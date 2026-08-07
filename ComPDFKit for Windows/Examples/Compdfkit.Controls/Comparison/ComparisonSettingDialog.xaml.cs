@@ -63,7 +63,7 @@ namespace ComPDFKit.Controls.Comparison
 
         //private List<int> OldRange { get; set; } = new List<int>();
         //private List<int> NewRange { get; set; } = new List<int>();
-        private CPDFCompareType ObjectCompareType { get; set; } = CPDFCompareType.CPDFCompareTypeAll;
+        private CPDFCompareType ObjectCompareType { get; set; } = CPDFCompareType.CPDFCompareTypeText | CPDFCompareType.CPDFCompareTypeImage;
         private static Color ReplaceColor { get; set; } = Color.FromRgb(255, 214, 102);
         private static Color InsertColor { get; set; } = Color.FromRgb(51, 135, 255);
         private static Color DeleteColor { get; set; } = Color.FromRgb(255, 51, 51);
@@ -830,10 +830,10 @@ namespace ComPDFKit.Controls.Comparison
                     
                     if (CompareType == CompareType.ContentCompare)
                     {
-                        ObjectCompareType = CPDFCompareType.CPDFCompareTypeAll;
+                        ObjectCompareType = CPDFCompareType.CPDFCompareTypeText;
                         if (TextCheckBox.IsChecked == true && ImageCheckBox.IsChecked == true)
                         {
-                            ObjectCompareType = CPDFCompareType.CPDFCompareTypeAll;
+                            ObjectCompareType = CPDFCompareType.CPDFCompareTypeText | CPDFCompareType.CPDFCompareTypeImage;
                         }
                         else
                         {

@@ -72,6 +72,7 @@ namespace ComPDFKit.Controls.PDFControl
             PDFToolManager.SetToolType(ToolType.Viewer);
 
             splitViewerTool = new CPDFViewerTool();
+            splitViewerTool.GetCPDFViewer().EnableRenderPool = false;
             splitToolManager = new CPDFToolManager(splitViewerTool);
             splitToolManager.SetToolType(ToolType.Viewer);
 
@@ -244,6 +245,12 @@ namespace ComPDFKit.Controls.PDFControl
             }
         }
         
+        public void CloseDocument()
+        {
+            PDFViewTool.GetCPDFViewer().CloseDocument();
+            splitViewerTool.GetCPDFViewer().CloseDocument();
+        }
+
         public void InitDocument(CPDFDocument pdfDoc)
         {
             if (pdfDoc != null)
@@ -592,7 +599,10 @@ namespace ComPDFKit.Controls.PDFControl
         public void CropPage(CPDFDisplayBox cropBox, Rect cropRect, List<int> pagesList)
         {
             bool needLoad = false;
-            CPDFDocument doc = FocusPDFViewTool.GetCPDFViewer().GetDocument();
+            CPDFViewer viewer = FocusPDFViewTool.GetCPDFViewer();
+            CPDFDocument doc = viewer?.GetDocument();
+            if (viewer == null || doc == null)
+                return;
 
             foreach (int pageIndex in pagesList)
             {
@@ -600,9 +610,9 @@ namespace ComPDFKit.Controls.PDFControl
                 {
                     continue;
                 }
-                CPDFPage CropPage = doc.PageAtIndex(pageIndex);
                 CRect rect = new CRect((float)cropRect.X, (float)(cropRect.Y + cropRect.Height), (float)(cropRect.X + cropRect.Width), (float)cropRect.Y);
-                CropPage.CropPage(cropBox, rect);
+                viewer.CropPage(pageIndex, cropBox, rect);
+                CPDFPage CropPage = doc.PageAtIndex(pageIndex);
                 CropPage.ReleaseAllAnnotations();
                 needLoad = true;
             }

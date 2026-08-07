@@ -395,6 +395,7 @@ namespace ComPDFKit.Tool.Help
             textEditParam.FontColor = fontColor;
             textEditParam.Transparency = transparency;
             textEditParam.TextAlign = cPDFEditArea.GetTextSectionAlign();
+            textEditParam.ReadingOrder = cPDFEditArea.GetReadingOrder();
             textEditParam.EditType = CPDFEditType.EditText;
             CPDFPage docPage = cPDFDocument.PageAtIndex(pageIndex);
             CPDFEditPage editPage = docPage.GetEditPage();
@@ -3181,6 +3182,7 @@ namespace ComPDFKit.Tool.Help
                     cPDFEditTextArea.SetCharsFontColor(CurrentParam.FontColor[0], CurrentParam.FontColor[1], CurrentParam.FontColor[2]);
                 }
                 cPDFEditTextArea.SetTextAreaAlign(CurrentParam.TextAlign);
+                cPDFEditTextArea.SetReadingOrder(CurrentParam.ReadingOrder);
                 cPDFEditTextArea.SetCharsFontName(CurrentParam.FontName);
                 cPDFEditTextArea.SetCharsFontItalic(CurrentParam.IsItalic);
                 cPDFEditTextArea.SetCharsFontBold(CurrentParam.IsBold);

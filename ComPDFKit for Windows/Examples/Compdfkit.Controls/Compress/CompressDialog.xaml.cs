@@ -26,11 +26,10 @@ namespace ComPDFKit.Controls.Compress
 {
     public partial class CompressDialog : Window
     {
-        private CPDFDocument tempDocument;
+        private CPDFOptimizeOption compressOption;
         private List<string> pathlist = new List<string>();
         private float quality = 45;
         private int compressindex = -1;
-        private IntPtr compressingIntpr = IntPtr.Zero;
         private string compressingfilepath = "";
         private CPDFDocument.GetPageIndexDelegate indexDelegate = null;
         private delegate void RefreshPageIndex(int pageIndex);
@@ -276,15 +275,34 @@ namespace ComPDFKit.Controls.Compress
                 filepath = CommonHelper.CreateFilePath(filepath);
                 selectedFile = compressingfilepath = filepath;
 
-                indexDelegate += GetIndex;
-                compressingIntpr = doc.CompressFile_Init(quality, indexDelegate);
-                GC.KeepAlive(indexDelegate);
                 compressindex = i;
-                tempDocument = doc;
-                var r = await Task.Run<bool>(() => { return doc.CompressFile_Start(compressingIntpr, filepath); });
+                indexDelegate = GetIndex;
+                compressOption = doc.GetOptimizeOption();
+                CPDF_OPTIMIZE_FLAG optimizeFlag =
+                    CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_RMNOTUSE |
+                    CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_RMEPTOBJ |
+                    CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_RMSPEATTR |
+                    CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_RMINVALINK |
+                    CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_RMINVABK |
+                    CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_BCOMPRESSIMAGE |
+                    CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_RMBK |
+                    CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_RMHIDERLAYER |
+                    CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_RMUNUSEDTARGET |
+                    CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_USEFLATE |
+                    CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_FLAT_REPLACELZW |
+                    CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_RMJSACTION |
+                    CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_RMREPLACEIMAGE |
+                    CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_OPTIMIZEPAGECONTENT;
+                bool optionReady = compressOption != null &&
+                                   compressOption.SetFlag(optimizeFlag) &&
+                                   compressOption.SetImageQuality(quality) &&
+                                   compressOption.SetGetPageIndexDelegate(indexDelegate);
+                var r = optionReady && await Task.Run<bool>(() => doc.WriteOptimizeToFilePath(filepath, false));
+                GC.KeepAlive(indexDelegate);
                 if (!r)
                 {
                     item.Progress = LanguageHelper.CompressManager.GetString("Main_FailedState");
+                    compressOption = null;
                     doc.Release();
                     if (File.Exists(filepath))
                         File.Delete(filepath);
@@ -292,6 +310,7 @@ namespace ComPDFKit.Controls.Compress
                     continue;
                 }
                 compressingfilepath = "";
+                compressOption = null;
                 doc.Release();
             }
 
@@ -303,6 +322,7 @@ namespace ComPDFKit.Controls.Compress
 
             isCanceled = false;
             compressindex = -1;
+            compressOption = null;
             stopClose = false;
             btnAddFile.IsEnabled = true;
             btnCompress.IsEnabled = true;
@@ -358,11 +378,11 @@ namespace ComPDFKit.Controls.Compress
         {
             try
             {
-                if (compressindex != -1 && !compressingIntpr.Equals(IntPtr.Zero))
+                if (compressindex != -1 && compressOption != null)
                 {
-                    if (MessageBoxEx.Show(LanguageHelper.CompressManager.GetString("CompressInterruptWarning"), "", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == System.Windows.Forms.DialogResult.Yes && tempDocument != null)
+                    if (MessageBoxEx.Show(LanguageHelper.CompressManager.GetString("CompressInterruptWarning"), "", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == System.Windows.Forms.DialogResult.Yes)
                     {
-                        tempDocument.CompressFile_Cancel(compressingIntpr);
+                        compressOption.OptimizeCancel();
                         isCanceled = true;
                         if (File.Exists(compressingfilepath))
                             File.Delete(compressingfilepath);
@@ -482,7 +502,7 @@ namespace ComPDFKit.Controls.Compress
 
         private void UpdateMoveButtonState()
         {
-            if (compressindex != -1 && !compressingIntpr.Equals(IntPtr.Zero))
+            if (compressindex != -1 && compressOption != null)
             {
                 return;
             }

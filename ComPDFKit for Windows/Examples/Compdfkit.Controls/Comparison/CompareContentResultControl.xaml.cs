@@ -260,6 +260,7 @@ namespace ComPDFKit.Controls.Comparison
         private CPDFDocument CombineDoc { get; set; }
         private CPDFDocument OldDoc { get; set; }
         private CPDFDocument NewDoc { get; set; }
+        private bool _isClosed;
 
 
         private ObservableCollection<ListBoxItem> bindNewPageList = new ObservableCollection<ListBoxItem>();
@@ -314,9 +315,11 @@ namespace ComPDFKit.Controls.Comparison
             NewFileTxb.Text = newName + ".pdf";
             OldFileTxbToolTip.Text = oldName + ".pdf";
             NewFileTxbToolTip.Text = newName + ".pdf";
+            LeftViewer.GetCPDFViewer().EnableRenderPool = false;
             LeftViewer.InitDocument(oldDoc);
             LeftViewer.SetToolType(ComPDFKit.Tool.ToolType.Viewer);
             OldScalingControl.InitWithPDFViewer(LeftViewer);
+            RightViewer.GetCPDFViewer().EnableRenderPool = false;
             RightViewer.InitDocument(newDoc);
             RightViewer.SetToolType(ComPDFKit.Tool.ToolType.Viewer);
             NewScalingControl.InitWithPDFViewer(RightViewer);
@@ -339,27 +342,46 @@ namespace ComPDFKit.Controls.Comparison
         }
 
         public bool synchronizedScrolling = true;
+        private bool _isSynchronizingScroll;
 
         private void LeftViewerTool_ScrollChangedHandler(object sender, ScrollChangedEventArgs e)
         {
-            if (SynchronizedScrollingCKBox != null && SynchronizedScrollingCKBox.IsChecked.Value&& synchronizedScrolling)
-            {
-                if (RightViewer != null)
-                {
-                    RightViewer.ScrollToVerticalOffset(LeftViewer.GetVerticalOffset());
-                }
-            }
+            SyncViewerScroll(LeftViewer, RightViewer, e);
             synchronizedScrolling = true;
         }
 
         private void RightViewerTool_ScrollChangedHandler(object sender, ScrollChangedEventArgs e)
         {
-            if (SynchronizedScrollingCKBox != null && SynchronizedScrollingCKBox.IsChecked.Value&& synchronizedScrolling)
+            SyncViewerScroll(RightViewer, LeftViewer, e);
+        }
+
+        private void SyncViewerScroll(PDFViewControl sourceViewer, PDFViewControl targetViewer, ScrollChangedEventArgs e)
+        {
+            if (_isSynchronizingScroll || SynchronizedScrollingCKBox?.IsChecked != true || !synchronizedScrolling)
             {
-                if (LeftViewer != null)
-                {
-                    LeftViewer.ScrollToVerticalOffset(RightViewer.GetVerticalOffset());
-                }
+                return;
+            }
+
+            if (sourceViewer == null || targetViewer == null || Math.Abs(e.VerticalChange) < 0.01)
+            {
+                return;
+            }
+
+            double sourceOffset = sourceViewer.GetVerticalOffset();
+            double targetOffset = targetViewer.GetVerticalOffset();
+            if (Math.Abs(sourceOffset - targetOffset) < 0.5)
+            {
+                return;
+            }
+
+            try
+            {
+                _isSynchronizingScroll = true;
+                targetViewer.ScrollToVerticalOffset(sourceOffset);
+            }
+            finally
+            {
+                _isSynchronizingScroll = false;
             }
         }
 
@@ -820,7 +842,41 @@ namespace ComPDFKit.Controls.Comparison
         }
         private void CloseLeave()
         {
+            ReleaseCompareDocuments();
             ExitCompareEvent?.Invoke(null,null);
+        }
+
+        private void ReleaseCompareDocuments()
+        {
+            if (_isClosed)
+            {
+                return;
+            }
+
+            _isClosed = true;
+
+            oldTimer.Stop();
+            newTimer.Stop();
+            oldTimer.Tick -= Timer_Tick;
+            newTimer.Tick -= NewTimer_Tick;
+
+            if (LeftViewer?.PDFViewTool != null)
+            {
+                LeftViewer.PDFViewTool.ScrollChangedHandler -= LeftViewerTool_ScrollChangedHandler;
+            }
+
+            if (RightViewer?.PDFViewTool != null)
+            {
+                RightViewer.PDFViewTool.ScrollChangedHandler -= RightViewerTool_ScrollChangedHandler;
+            }
+
+            LeftViewer?.CloseDocument();
+            RightViewer?.CloseDocument();
+
+            CombineDoc?.Release();
+            CombineDoc = null;
+            OldDoc = null;
+            NewDoc = null;
         }
 
         private void CompareBtn_Click(object sender, RoutedEventArgs e)

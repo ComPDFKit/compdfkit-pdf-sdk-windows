@@ -152,12 +152,12 @@ Module DigitalSignatureTest
         .ContentColor = New Single() {0, 0, 0}
     }
         Dim filePath As String = outputPath & "\" & document.FileName & "_Signed.pdf"
-        signatureField.UpdataApWithSignature(signatureConfig)
+        signatureField.UpdateApWithSignature(signatureConfig)
         If document.WriteSignatureToFilePath(signatureField,
         filePath,
         certificatePath, password,
         location,
-        reason, CPDFSignaturePermissions.CPDFSignaturePermissionsNone) Then
+        reason) Then
             Console.WriteLine("File saved in " & filePath)
             Console.WriteLine("Create digital signature done.")
         Else

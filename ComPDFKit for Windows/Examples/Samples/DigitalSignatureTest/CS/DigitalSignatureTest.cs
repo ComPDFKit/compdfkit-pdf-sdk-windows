@@ -221,12 +221,12 @@ namespace DigitalSignatureTest
             }
 
             string filePath = Path.Combine(outputPath, document.FileName + "_Signed.pdf");
-            signatureField.UpdataApWithSignature(signatureConfig);
+            signatureField.UpdateApWithSignature(signatureConfig);
             if (document.WriteSignatureToFilePath(signatureField,
                 filePath,
                 certificatePath, password,
                 location,
-                reason, CPDFSignaturePermissions.CPDFSignaturePermissionsNone))
+                reason))
             {
                 Console.WriteLine("File saved in " + filePath);
                 Console.WriteLine("Create digital signature done.");

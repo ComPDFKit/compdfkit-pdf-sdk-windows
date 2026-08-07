@@ -139,10 +139,6 @@ namespace PDFViewer
                     Version = string.Join(".", Assembly.GetExecutingAssembly().GetName().Version.ToString().Split('.').Take(3))
                 });
                 document.InsertPage(0, (float)(blankPageSetting.Size.Width * 7.2 / 2.54), (float)(blankPageSetting.Size.Height * 7.2 / 2.54), "");
-                if (blankPageSetting.Orientation == Orientation.Horizontal)
-                {
-                    document.RotatePage(0, 1);
-                }
                 viewPage.CheckExistBeforeOpenFileEvent -= ViewPage_CheckExistBeforeOpenFileEvent;
                 viewPage.FileChangeEvent -= ViewPage_FileChangeEvent;
                 viewPage.AfterSaveAsFileEvent -= ViewPage_AfterSaveAsFileEvent;
@@ -151,6 +147,10 @@ namespace PDFViewer
                 viewPage.AfterSaveAsFileEvent += ViewPage_AfterSaveAsFileEvent;
 
                 viewPage.InitWithDocument(document);
+                if (blankPageSetting.Orientation == Orientation.Horizontal)
+                {
+                    viewPage.GetPDFViewControl()?.GetCPDFViewer()?.RotatePage(0, 1);
+                }
                 tabItem.Content = viewPage;
                 tabItem.IsSelected = true;
                 tabItem.FileName = "Blank Page.pdf";
@@ -180,7 +180,7 @@ namespace PDFViewer
                     tabItem.FileName = Path.GetFileName(e);
                     tabItem.Tag = e;
                 }
-                mainPage.GetPDFViewControl().GetCPDFViewer().CloseDocument();
+                mainPage.GetPDFViewControl().CloseDocument();
                 mainPage.GetPDFViewControl().InitDocument(e);
 
                 App.OpenedFilePathList.Add(e);
@@ -243,7 +243,8 @@ namespace PDFViewer
                 }
                 else
                 {
-                    viewPage.InitWithFilePath(filePath);
+                    viewPage.SetPDFViewer(passwordViewer);
+                    passwordViewer = null;
                     tabItem.Content = viewPage;
                     tabItem.IsSelected = true;
                     tabItem.FileName = Path.GetFileName(filePath);
@@ -584,7 +585,7 @@ namespace PDFViewer
                             break;
                         }
                     }
-                    mainPage.GetPDFViewControl().GetCPDFViewer().CloseDocument();
+                    mainPage.GetPDFViewControl().CloseDocument();
                 }
             }
 

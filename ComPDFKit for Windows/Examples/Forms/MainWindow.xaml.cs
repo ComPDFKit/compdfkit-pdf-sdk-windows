@@ -384,7 +384,6 @@ namespace FormViewControl
             {
                 if (pdfViewer != null && pdfViewer.PDFToolManager != null && pdfViewer.PDFToolManager.GetDocument() != null)
                 {
-                    CPDFDocument pdfDoc = pdfViewer.PDFToolManager.GetDocument();
                     SaveFileDialog saveDialog = new SaveFileDialog();
                     saveDialog.Filter = "(*.pdf)|*.pdf";
                     saveDialog.DefaultExt = ".pdf";
@@ -392,7 +391,7 @@ namespace FormViewControl
 
                     if (saveDialog.ShowDialog() == true)
                     {
-                        pdfDoc.WriteToFilePath(saveDialog.FileName);
+                        pdfViewer.GetCPDFViewer()?.SaveDocumentToFilePath(saveDialog.FileName);
                     }
                 }
             }
@@ -407,8 +406,8 @@ namespace FormViewControl
             {
                 try
                 {
-                    CPDFDocument pdfDoc = pdfViewer.PDFToolManager.GetDocument();
-                    if (pdfDoc.WriteToLoadedPath())
+                    CPDFViewer viewer = pdfViewer.GetCPDFViewer();
+                    if (viewer?.SaveDocumentToLoadedPath() == true)
                     {
                         return;
                     }
@@ -420,7 +419,7 @@ namespace FormViewControl
 
                     if (saveDialog.ShowDialog() == true)
                     {
-                        pdfDoc.WriteToFilePath(saveDialog.FileName);
+                        viewer?.SaveDocumentToFilePath(saveDialog.FileName);
                     }
                 }
                 catch (Exception ex)

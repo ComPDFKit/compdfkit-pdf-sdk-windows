@@ -9,6 +9,7 @@ using ComPDFKit.Tool.UndoManger;
 using ComPDFKit.Viewer.Helper;
 using ComPDFKit.Viewer.Layer;
 using ComPDFKitViewer;
+using ComPDFKitViewer.BaseObject;
 using ComPDFKitViewer.Helper;
 using ComPDFKitViewer.Layer;
 using System;
@@ -737,11 +738,31 @@ namespace ComPDFKit.Tool
         /// </param>
         private void DrawUpdateText(Dictionary<int, Rect> renderData, Rect PaintRect)
         {
+            long traceId = PDFViewer != null
+                ? PDFViewer.BeginEditRenderBitmapTrace(renderData.Keys, "TextEdit.DrawUpdateText")
+                : 0;
             int Tag = PDFViewer.GetBackgroundTag();
             BaseLayer baseLayer = PDFViewer.GetViewForTag(Tag);
-            if (baseLayer != null)
+            Dictionary<int, RenderedPageData> renderedPages = new Dictionary<int, RenderedPageData>();
+            try
             {
-                (baseLayer as BackgroundLayer).ReDrawBackgroundForBuffer(ActualHeight, ActualWidth, PDFViewer.GetDocument(), renderData, PaintRect, currentZoom, PDFViewer.GetDrawModes(), PDFViewer.GetPDFBackground(), true, true);
+                if (baseLayer != null)
+                {
+                    (baseLayer as BackgroundLayer).ReDrawBackgroundForBuffer(ActualHeight, ActualWidth, PDFViewer.GetDocument(), renderData, PaintRect, currentZoom, PDFViewer.GetDrawModes(), PDFViewer.GetPDFBackground(), true, true, renderedPages);
+                }
+                foreach (var kv in renderData)
+                {
+                    RenderedPageData rpd;
+                    if (renderedPages.TryGetValue(kv.Key, out rpd))
+                        PDFViewer.PatchEditPageCache(kv.Key, kv.Value, rpd.ImageData, rpd.Width, rpd.Height);
+                    else
+                        PDFViewer.PatchEditPageCache(kv.Key, kv.Value);
+                }
+            }
+            finally
+            {
+                if (traceId > 0)
+                    PDFViewer.EndEditRenderBitmapTrace(traceId);
             }
         }
 
@@ -919,7 +940,6 @@ namespace ComPDFKit.Tool
                                 {
                                     int index = editAreaObject.cPDFEditPage.GetEditAreaList().IndexOf(editAreaObject.cPDFEditArea);
                                     editAreaObject.cPDFEditPage.RemoveEditArea(index);
-                                    editAreaObject.cPDFEditPage.EndEdit();
                                     lastSelectedRect.ClearDraw();
 
                                     // Update the index of the currently selected object
@@ -1049,7 +1069,6 @@ namespace ComPDFKit.Tool
                     {
                         int index = editAreaObject.cPDFEditPage.GetEditAreaList().IndexOf(editAreaObject.cPDFEditArea);
                         editAreaObject.cPDFEditPage.RemoveEditArea(index);
-                        editAreaObject.cPDFEditPage.EndEdit();
                         lastSelectedRect.ClearDraw();
                     }
                 }
@@ -1097,7 +1116,7 @@ namespace ComPDFKit.Tool
                             editAreaMultiIndex.Remove(editAreaObject.EditAreaIndex);
                             editAreaList.Remove(selectedRect);
                             multiSelectedRect.Draw();
-                            PDFViewer.UpdateRenderFrame();
+                            PDFViewer.UpdateRenderFrame(editAreaObject.PageIndex);
                             return true;
                         }
                     }
@@ -1135,7 +1154,6 @@ namespace ComPDFKit.Tool
                 editHistory.EditPage = editAreaObject.cPDFEditPage;
                 editHistory.PageIndex = editAreaObject.PageIndex;
                 PDFViewer.UndoManager.AddHistory(editHistory);
-                EndEdit();
 
                 // Update the display screen
                 Dictionary<int, Rect> keyValuePairs = new Dictionary<int, Rect>();
@@ -1147,11 +1165,10 @@ namespace ComPDFKit.Tool
                 OldRect.Width = OldRect.Width + editPadding * 2;
                 OldRect.Height = OldRect.Height + editPadding * 2;
 
-                // Calculate the area of the text block that does not need to be displayed completely
-                Rect paintRect = currentEditAreaObject.PaintRect;
-                Rect zoomPDFPaintRect = new Rect((paintRect.X - currentEditAreaObject.PageBound.X) / currentZoom, (paintRect.Y - currentEditAreaObject.PageBound.Y) / currentZoom, paintRect.Width / currentZoom, paintRect.Height / currentZoom);
-                paintRect = DpiHelper.StandardRectToPDFRect(zoomPDFPaintRect);
-                OldRect.Intersect(paintRect);
+                // Clamp to full page PDF bounds (not PaintRect which may be a stale visible subset)
+                Rect movePB = currentEditAreaObject.PageBound;
+                Rect movePagePdf = new Rect(0, 0, movePB.Width / currentZoom * 72.0 / 96.0, movePB.Height / currentZoom * 72.0 / 96.0);
+                OldRect.Intersect(movePagePdf);
 
                 keyValuePairs.Add(currentEditAreaObject.PageIndex, OldRect);
                 DrawUpdateText(keyValuePairs, currentEditAreaObject.PageBound);
@@ -1332,22 +1349,13 @@ namespace ComPDFKit.Tool
             }
         }
 
-        /// <summary>
-        /// Write the current edit data to the memory PDF
-        /// </summary>
-        private void EndEdit()
-        {
-            if (currentEditAreaObject != null && currentEditAreaObject.cPDFEditPage != null)
-            {
-                currentEditAreaObject.cPDFEditPage.EndEdit();
-            }
-        }
-
         private void DeleteChars()
         {
             if (currentEditAreaObject != null)
             {
                 CPDFEditTextArea textArea = currentEditAreaObject.cPDFEditArea as CPDFEditTextArea;
+                Rect OldRect = DataConversionForWPF.CRectConversionForRect(textArea.GetFrame());
+
                 if (textArea.SelectLineRects.Count > 0)
                 {
                     textArea.DeleteChars();
@@ -1362,8 +1370,7 @@ namespace ComPDFKit.Tool
                     textArea.ClearSelectChars();
                 }
 
-                EndEdit();
-                DrawCaretVisualArea(textArea);
+                UpdateRender(OldRect, textArea);
             }
         }
 
@@ -1389,7 +1396,6 @@ namespace ComPDFKit.Tool
                         CPDFEditTextArea textArea = editAreaObject.cPDFEditArea as CPDFEditTextArea;
                         int index = editAreaObject.cPDFEditPage.GetEditAreaList().IndexOf(textArea);
                         editPage.RemoveEditArea(index);
-                        editPage.EndEdit();
                         Rect.ClearDraw();
                     }
                 }
@@ -1402,7 +1408,6 @@ namespace ComPDFKit.Tool
                     {
                         CPDFEditPage editPage = areaObject.cPDFEditPage;
                         editPage.RemoveEditArea(areaObject.EditAreaIndex);
-                        editPage.EndEdit();
                     }
                 }
             }
@@ -1432,7 +1437,6 @@ namespace ComPDFKit.Tool
                         CPDFEditImageArea imageArea = editAreaObject.cPDFEditArea as CPDFEditImageArea;
                         int index = editAreaObject.cPDFEditPage.GetEditAreaList().IndexOf(imageArea);
                         editPage.RemoveEditArea(index);
-                        editPage.EndEdit();
                         Rect.ClearDraw();
                     }
                 }
@@ -1445,7 +1449,6 @@ namespace ComPDFKit.Tool
                     {
                         CPDFEditPage editPage = areaObject.cPDFEditPage;
                         editPage.RemoveEditArea(areaObject.EditAreaIndex);
-                        editPage.EndEdit();
                     }
                 }
             }
@@ -1470,7 +1473,6 @@ namespace ComPDFKit.Tool
                         CPDFEditPathArea pathArea = editAreaObject.cPDFEditArea as CPDFEditPathArea;
                         int index = editAreaObject.cPDFEditPage.GetEditAreaList().IndexOf(pathArea);
                         editPage.RemoveEditArea(index);
-                        editPage.EndEdit();
                         Rect.ClearDraw();
                     }
                 }
@@ -1483,7 +1485,6 @@ namespace ComPDFKit.Tool
                     {
                         CPDFEditPage editPage = areaObject.cPDFEditPage;
                         editPage.RemoveEditArea(areaObject.EditAreaIndex);
-                        editPage.EndEdit();
                     }
                 }
             }
@@ -1576,7 +1577,6 @@ namespace ComPDFKit.Tool
                 {
                     textArea.BackSpaceChar();
                     groupHistory.Histories.Add(editHistory);
-                    EndEdit();
                 }
             }
             else
@@ -1591,7 +1591,6 @@ namespace ComPDFKit.Tool
                 InsertHistory.PageIndex = currentEditAreaObject.PageIndex;
                 textArea.InsertText(content);
                 groupHistory.Histories.Add(InsertHistory);
-                EndEdit();
             }
             if (textArea.SelectLineRects.Count > 0)
             {
@@ -1636,11 +1635,10 @@ namespace ComPDFKit.Tool
                 }
             }
 
-            // Calculate the area of the text block that does not need to be displayed completely
-            Rect paintRect = currentEditAreaObject.PaintRect;
-            Rect zoomPDFPaintRect = new Rect((paintRect.X - currentEditAreaObject.PageBound.X) / currentZoom, (paintRect.Y - currentEditAreaObject.PageBound.Y) / currentZoom, paintRect.Width / currentZoom, paintRect.Height / currentZoom);
-            paintRect = DpiHelper.StandardRectToPDFRect(zoomPDFPaintRect);
-            oldRect.Intersect(paintRect);
+            // Clamp to full page PDF bounds (not PaintRect which may be a stale visible subset)
+            Rect pageBound = currentEditAreaObject.PageBound;
+            Rect pagePdfRect = new Rect(0, 0, pageBound.Width / currentZoom * 72.0 / 96.0, pageBound.Height / currentZoom * 72.0 / 96.0);
+            oldRect.Intersect(pagePdfRect);
 
             if (oldRect == Rect.Empty)
             {
@@ -1899,6 +1897,12 @@ namespace ComPDFKit.Tool
                     textEditParam.FontColor = new byte[3] { 0, 0, 0 };
                 }
 
+                RotateTransform rotateItem = new RotateTransform();
+                rotateItem.Angle = -docPage.Rotation * 90;
+                rotateItem.CenterX = PDFRect.X + PDFRect.Width / 2;
+                rotateItem.CenterY = PDFRect.Y + PDFRect.Height / 2;
+                PDFRect = rotateItem.TransformBounds(PDFRect);
+
                 CPDFEditTextArea textArea = EditPage.CreateNewTextArea(
                     DataConversionForWPF.RectConversionForCRect(PDFRect),
                     textEditParam.FontName,
@@ -1910,7 +1914,6 @@ namespace ComPDFKit.Tool
                     textEditParam.TextAlign
                     );
 
-                GroupHistory groupHistory = new GroupHistory();
                 if (textArea == null)
                 {
                     textEditParam.FontName = "Helvetica";
@@ -1925,9 +1928,12 @@ namespace ComPDFKit.Tool
                         textEditParam.TextAlign
                         );
                 }
+                textArea.Rotate(docPage.Rotation * 90);
+                textArea.SetReadingOrder(textEditParam.ReadingOrder);
                 // Adjust the size of the creation box for the empty state, so the undo/redo needs to be performed one more time below.
                 textArea.InsertText("");
 
+                GroupHistory groupHistory = new GroupHistory();
                 PDFEditHistory pDFEditHistory = new PDFEditHistory();
                 pDFEditHistory.EditPage = EditPage;
                 pDFEditHistory.PageIndex = pageindex;
@@ -1941,10 +1947,9 @@ namespace ComPDFKit.Tool
 
                 defaultSettingParam.SetPDFEditParamm(textEditParam);
 
-                EditPage.EndEdit();
                 customizeLayer.Children.Remove(selectedRect);
                 SelectedEditAreaForIndex(pageindex, textEditParam.EditIndex);
-                PDFViewer.UpdateRenderFrame();
+                PDFViewer.UpdateRenderFrame(pageindex);
                 return true;
             }
 
@@ -1993,7 +1998,7 @@ namespace ComPDFKit.Tool
                 (int)preRect.Width != (int)rect.Width ||
                 (int)preRect.Height != (int)rect.Height)
             {
-                PDFViewer.UpdateRenderFrame();
+                PDFViewer.UpdateRenderFrame(areaObj.PageIndex);
             }
             return true;
         }
@@ -2303,7 +2308,7 @@ namespace ComPDFKit.Tool
             BaseLayer baseLayer = PDFViewer.GetViewForTag(selectFrameSelectToolTag);
             Point point = Mouse.GetPosition(this);
             PDFViewer.GetPointPageInfo(point, out int index, out Rect paintRect, out Rect pageBound);
-            (baseLayer as FrameSelectTool).StartDraw(point, paintRect, pageBound, PDFViewer.CurrentRenderFrame.ZoomFactor, index);
+            (baseLayer as FrameSelectTool).StartDraw(point, pageBound, pageBound, PDFViewer.CurrentRenderFrame.ZoomFactor, index);
         }
 
         public void DrawMoveFrameSelect()
@@ -2594,9 +2599,8 @@ namespace ComPDFKit.Tool
                 groupHistory.Histories.Add(pDFEditHistory);
             }
             PDFViewer.UndoManager.AddHistory(groupHistory);
-            cPDFEditPage.EndEdit();
             MultiSelectEditList.Draw();
-            PDFViewer.UpdateRenderFrame();
+            PDFViewer.UpdateRenderFrame(multiPage);
         }
 
         private void SetPDFEditAlignVerticalCenter()
@@ -2667,9 +2671,8 @@ namespace ComPDFKit.Tool
                 groupHistory.Histories.Add(pDFEditHistory);
             }
             PDFViewer.UndoManager.AddHistory(groupHistory);
-            cPDFEditPage.EndEdit();
             MultiSelectEditList.Draw();
-            PDFViewer.UpdateRenderFrame();
+            PDFViewer.UpdateRenderFrame(multiPage);
         }
 
         private void SetPDFEditAlignRight()
@@ -2742,9 +2745,8 @@ namespace ComPDFKit.Tool
                 groupHistory.Histories.Add(pDFEditHistory);
             }
             PDFViewer.UndoManager.AddHistory(groupHistory);
-            cPDFEditPage.EndEdit();
             MultiSelectEditList.Draw();
-            PDFViewer.UpdateRenderFrame();
+            PDFViewer.UpdateRenderFrame(multiPage);
         }
 
         private void SetPDFEditAlignTop()
@@ -2802,9 +2804,8 @@ namespace ComPDFKit.Tool
                 groupHistory.Histories.Add(pDFEditHistory);
             }
             PDFViewer.UndoManager.AddHistory(groupHistory);
-            cPDFEditPage.EndEdit();
             MultiSelectEditList.Draw();
-            PDFViewer.UpdateRenderFrame();
+            PDFViewer.UpdateRenderFrame(multiPage);
         }
 
         private void SetPDFEditAlignHorizonCenter()
@@ -2859,9 +2860,8 @@ namespace ComPDFKit.Tool
                 groupHistory.Histories.Add(pDFEditHistory);
             }
             PDFViewer.UndoManager.AddHistory(groupHistory);
-            cPDFEditPage.EndEdit();
             MultiSelectEditList.Draw();
-            PDFViewer.UpdateRenderFrame();
+            PDFViewer.UpdateRenderFrame(multiPage);
         }
 
         private void SetPDFEditAlignBottom()
@@ -2918,9 +2918,8 @@ namespace ComPDFKit.Tool
                 groupHistory.Histories.Add(pDFEditHistory);
             }
             PDFViewer.UndoManager.AddHistory(groupHistory);
-            cPDFEditPage.EndEdit();
             MultiSelectEditList.Draw();
-            PDFViewer.UpdateRenderFrame();
+            PDFViewer.UpdateRenderFrame(multiPage);
         }
 
         private void SetPDFEditDistributeHorizontal()
@@ -2981,9 +2980,8 @@ namespace ComPDFKit.Tool
                 groupHistory.Histories.Add(pDFEditHistory);
             }
             PDFViewer.UndoManager.AddHistory(groupHistory);
-            cPDFEditPage.EndEdit();
             MultiSelectEditList.Draw();
-            PDFViewer.UpdateRenderFrame();
+            PDFViewer.UpdateRenderFrame(multiPage);
         }
 
         private void SetPDFEditDistributeVertical()
@@ -3044,9 +3042,8 @@ namespace ComPDFKit.Tool
                 groupHistory.Histories.Add(pDFEditHistory);
             }
             PDFViewer.UndoManager.AddHistory(groupHistory);
-            cPDFEditPage.EndEdit();
             MultiSelectEditList.Draw();
-            PDFViewer.UpdateRenderFrame();
+            PDFViewer.UpdateRenderFrame(multiPage);
         }
         #endregion
     }

@@ -67,6 +67,7 @@ namespace ComPDFKit.Tool
     public partial class CPDFViewerTool : UserControl
     {
         public Cursor RotationCursor;
+
         public bool IsDocumentModified
         {
             get => isDocumentModified;
@@ -460,13 +461,17 @@ namespace ComPDFKit.Tool
                     LinkAnnotAction(cacheHitTestAnnot);
                 }
 
-                if (DrawDownSelectImage(true))
+                if (IsText())
+                {
+                    CleanDrawSelectImage();
+                }
+                else if (DrawDownSelectImage(true))
                 {
                     mouseEventObject.hitTestType = MouseHitTestType.ImageSelect;
                 }
                 else
                 {
-                    ReDrawSelectImage();
+                    CleanDrawSelectImage();
                 }
             }
 
@@ -983,6 +988,27 @@ namespace ComPDFKit.Tool
         private void UndoManager_HistoryChanged(object sender, KeyValuePair<UndoAction, IHistory> data)
         {
             IsDocumentModified = true;
+            if (data.Key == UndoAction.Undo || data.Key == UndoAction.Redo)
+            {
+                if (data.Value is UndoManger.PDFEditHistory editHistory)
+                {
+                    PDFViewer.UpdateRenderFrame(editHistory.PageIndex);
+                }
+                else if (data.Value is UndoManger.GroupHistory groupHistory)
+                {
+                    foreach (var h in groupHistory.Histories)
+                    {
+                        if (h is UndoManger.PDFEditHistory eh)
+                        {
+                            PDFViewer.UpdateRenderFrame(eh.PageIndex);
+                        }
+                    }
+                }
+                else
+                {
+                    PDFViewer.UpdateRenderFrame();
+                }
+            }
         }
 
         private void CPDFViewerTool_Unloaded(object sender, RoutedEventArgs e)

@@ -371,7 +371,6 @@ namespace Measure
             {
                 if (pdfViewControl != null && pdfViewControl.PDFToolManager != null && pdfViewControl.PDFToolManager.GetDocument() != null)
                 {
-                    CPDFDocument pdfDoc = pdfViewControl.PDFToolManager.GetDocument();
                     SaveFileDialog saveDialog = new SaveFileDialog();
                     saveDialog.Filter = "(*.pdf)|*.pdf";
                     saveDialog.DefaultExt = ".pdf";
@@ -379,7 +378,7 @@ namespace Measure
 
                     if (saveDialog.ShowDialog() == true)
                     {
-                        pdfDoc.WriteToFilePath(saveDialog.FileName);
+                        pdfViewControl.GetCPDFViewer()?.SaveDocumentToFilePath(saveDialog.FileName);
                     }
                 }
             }
@@ -389,8 +388,8 @@ namespace Measure
         {
             if (pdfViewControl != null && pdfViewControl.PDFToolManager != null && pdfViewControl.PDFToolManager.GetDocument() != null)
             {
-                CPDFDocument pdfDoc = pdfViewControl.PDFToolManager.GetDocument();
-                if (pdfDoc.WriteToLoadedPath())
+                CPDFViewer viewer = pdfViewControl.GetCPDFViewer();
+                if (viewer?.SaveDocumentToLoadedPath() == true)
                 {
                     pdfViewControl.PDFViewTool.IsDocumentModified = false;
                     return;
@@ -403,7 +402,7 @@ namespace Measure
 
                 if (saveDialog.ShowDialog() == true)
                 {
-                    if (pdfDoc.WriteToFilePath(saveDialog.FileName))
+                    if (viewer?.SaveDocumentToFilePath(saveDialog.FileName) == true)
                     {
                         pdfViewControl.PDFViewTool.IsDocumentModified = false;
                     }

@@ -1,0 +1,3594 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>ComPDFKit.Viewer</name>
+    </assembly>
+    <members>
+        <member name="T:ComPDFKitViewer.Annot.CircleAnnot">
+            <summary>
+            Circle annotation
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Annot.CircleAnnot.#ctor">
+            <summary>
+            Constructor
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Annot.CircleAnnot.Draw">
+            <summary>
+            Draw circle annotation
+            </summary>
+        </member>
+        <member name="T:ComPDFKitViewer.Annot.FreeTextAnnot">
+            <summary>
+            Free text annotation
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Annot.FreeTextAnnot.#ctor">
+            <summary>
+            Constructor
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Annot.FreeTextAnnot.Draw">
+            <summary>
+            Draw free text annotation
+            </summary>
+        </member>
+        <member name="T:ComPDFKitViewer.Annot.HighlightAnnot">
+            <summary>
+            Highlight annotation
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Annot.HighlightAnnot.#ctor">
+            <summary>
+            Constructor
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Annot.HighlightAnnot.Draw(System.Windows.Media.Imaging.WriteableBitmap)">
+            <summary>
+            Draw highlight annotation using pixel-level multiply blend when a background is available.
+            </summary>
+        </member>
+        <member name="T:ComPDFKitViewer.Annot.InkAnnot">
+            <summary>
+            Ink annotation
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Annot.InkAnnot.#ctor">
+            <summary>
+            Constructor
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Annot.InkAnnot.Draw">
+            <summary>
+            Draw ink annotation
+            </summary>
+        </member>
+        <member name="T:ComPDFKitViewer.Annot.LineAnnot">
+            <summary>
+            Line annotation
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.Annot.LineAnnot.drawPoints">
+            <summary>
+            Display coordinates calculated according to zoom and offset
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Annot.LineAnnot.#ctor">
+            <summary>
+            Constructor
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Annot.LineAnnot.Draw">
+            <summary>
+            Draw line annotation
+            </summary>
+        </member>
+        <member name="T:ComPDFKitViewer.Annot.LinkAnnot">
+            <summary>
+            Link annotation
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Annot.LinkAnnot.#ctor">
+            <summary>
+            Constructor
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Annot.LinkAnnot.Draw">
+            <summary>
+            Draw link annotation
+            </summary>
+        </member>
+        <member name="T:ComPDFKitViewer.Annot.RedactionAnnot">
+            <summary>
+            Redaction annotation
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Annot.RedactionAnnot.#ctor">
+            <summary>
+            Constructor
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Annot.RedactionAnnot.SetIsMouseHover(System.Boolean)">
+            <summary>
+            Set the mouse hover status
+            </summary>
+            <param name="isMouseHover"></param>
+        </member>
+        <member name="M:ComPDFKitViewer.Annot.RedactionAnnot.Draw">
+            <summary>
+            Draw redaction annotation
+            </summary>
+        </member>
+        <member name="T:ComPDFKitViewer.Annot.SquareAnnot">
+            <summary>
+            Square annotation
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Annot.SquareAnnot.#ctor">
+            <summary>
+            Constructor
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Annot.SquareAnnot.Draw">
+            <summary>
+            draw square annotation 
+            </summary>
+        </member>
+        <member name="T:ComPDFKitViewer.Annot.SquigglyAnnot">
+            <summary>
+            Squiggly annotation
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Annot.SquigglyAnnot.#ctor">
+            <summary>
+            Constructor
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Annot.SquigglyAnnot.Draw">
+            <summary>
+            Draw squiggly annotation
+            </summary>
+        </member>
+        <member name="T:ComPDFKitViewer.Annot.StampAnnot">
+            <summary>
+            Stamp annotation
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Annot.StampAnnot.#ctor">
+            <summary>
+            Constructor
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Annot.StampAnnot.Draw">
+            <summary>
+            Draw stamp annotation
+            </summary>
+        </member>
+        <member name="T:ComPDFKitViewer.Annot.StrikeoutAnnot">
+            <summary>
+            Strikeout annotation
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.Annot.StrikeoutAnnot.DrawThickness">
+            <summary>
+            Draw thickness
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.Annot.StrikeoutAnnot.CoverBrush">
+            <summary>
+            Cover brush
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.Annot.StrikeoutAnnot.FillBrush">
+            <summary>
+            Fill brush
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.Annot.StrikeoutAnnot.QuartRectList">
+            <summary>
+            Quart rect list
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Annot.StrikeoutAnnot.#ctor">
+            <summary>
+            Constructor
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Annot.StrikeoutAnnot.Draw">
+            <summary>
+            Draw strikeout annotation
+            </summary>
+        </member>
+        <member name="T:ComPDFKitViewer.Annot.StickyNoteAnnot">
+            <summary>
+            Sticky note annotation
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.Annot.StickyNoteAnnot.FillBrush">
+            <summary>
+            Fill brush
+            </summary> 
+        </member>
+        <member name="M:ComPDFKitViewer.Annot.StickyNoteAnnot.#ctor">
+            <summary>
+            Constructor
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Annot.StickyNoteAnnot.Draw">
+            <summary>
+            Draw sticky note annotation
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Annot.StickyNoteAnnot.PopStickyNote">
+            <summary>
+            Set annotation point
+            </summary>
+        </member>
+        <member name="T:ComPDFKitViewer.Annot.UnderLineAnnot">
+            <summary>
+            Underline annotation
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.Annot.UnderLineAnnot.DrawThickness">
+            <summary>
+            Draw thickness
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.Annot.UnderLineAnnot.CoverBrush">
+            <summary>
+            Cover brush
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.Annot.UnderLineAnnot.QuartRectList">
+            <summary>
+            Fill brush
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Annot.UnderLineAnnot.#ctor">
+            <summary>
+            Constructor
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Annot.UnderLineAnnot.Draw">
+            <summary>
+            Draw underline annotation
+            </summary>
+        </member>
+        <member name="T:ComPDFKitViewer.Annot.UnkownAnnot">
+            <summary>
+            Unkown annotation
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Annot.UnkownAnnot.#ctor">
+            <summary>
+            Constructor
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Annot.UnkownAnnot.Draw">
+            <summary>
+            Draw unkown annotation
+            </summary>
+        </member>
+        <member name="T:ComPDFKitViewer.FitMode">
+            <summary>
+            Fit mode enumeration
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.FitMode.FitZoom">
+            <summary>
+            Fit zoom
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.FitMode.FitWidth">
+            <summary>
+            Fit width
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.FitMode.FitHeight">
+            <summary>
+            Fit height
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.FitMode.FitOriginal">
+            <summary>
+            Fit original
+            </summary>
+        </member>
+        <member name="T:ComPDFKitViewer.ViewMode">
+            <summary>
+            display mode enumeration
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.ViewMode.Single">
+            <summary>
+            single page mode
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.ViewMode.SingleContinuous">
+            <summary>
+            single continuous mode
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.ViewMode.Double">
+            <summary>
+            double page mode
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.ViewMode.DoubleContinuous">
+            <summary>
+            double continuous mode
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.ViewMode.Book">
+            <summary>
+            book mode
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.ViewMode.BookContinuous">
+            <summary>
+            book continuous mode
+            </summary>
+        </member>
+        <member name="T:ComPDFKitViewer.DrawMode">
+            <summary>
+            draw mode enumeration
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.DrawMode.Normal">
+            <summary>
+            White mode
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.DrawMode.Soft">
+            <summary>
+            Sepia mode
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.DrawMode.Dark">
+            <summary>
+            Dark mode
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.DrawMode.Green">
+            <summary>
+            Reseda background
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.DrawMode.Custom">
+            <summary>
+            Custom color mode
+            </summary>
+        </member>
+        <member name="T:ComPDFKitViewer.RefRect">
+            <summary>
+            Convert value type to object
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RefRect.Left">
+            <summary>
+            Left X-axis value of the rectangle
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RefRect.Top">
+            <summary>
+            Top Y-axis value of the rectangle
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RefRect.Width">
+            <summary>
+            Width of the rectangle
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RefRect.Height">
+            <summary>
+            Get the height of the rectangle
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RefRect.Bottom">
+            <summary>
+            Get the bottom Y-axis value of the rectangle
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RefRect.Right">
+            <summary>
+            Get the X-axis value on the right side of the rectangle
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.RefRect.ClientRect">
+            <summary>
+            The original position rectangle without scaling
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.RefRect.#ctor(System.Windows.Rect)">
+            <summary>
+            Constructed by Rect
+            </summary>
+            <param name="dataRect">
+            Rect data object
+            </param>
+        </member>
+        <member name="M:ComPDFKitViewer.RefRect.#ctor(System.Double,System.Double,System.Double,System.Double)">
+            <summary>
+            Constructed by XY and width and height
+            </summary>
+            <param name="left">
+            X axis value on the left side of the rectangle
+            </param>
+            <param name="top">
+            Y axis position at the top of the rectangle
+            </param>
+            <param name="width">
+            Width of the rectangle
+            </param>
+            <param name="height">
+            Height of the rectangle
+            </param>
+        </member>
+        <member name="M:ComPDFKitViewer.RefRect.op_Implicit(ComPDFKitViewer.RefRect)~System.Windows.Rect">
+            <summary>
+            Implicit conversion Rect
+            </summary>
+            <param name="currentItem">
+            current RefRect object
+            </param>
+        </member>
+        <member name="T:ComPDFKitViewer.AnnotData">
+            <summary>
+            Data related to annotations
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.AnnotData.AnnotType">
+            <summary>
+            Current annotation type
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.AnnotData.Annot">
+            <summary>
+            Annotation object of the corresponding data layer
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.AnnotData.ClientRect">
+            <summary>
+            The rectangle of the original position (PDF DPI, not scaled)
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.AnnotData.PaintRect">
+            <summary>
+            The rectangle of the drawing position (standard (96) DPI, relative to the coordinate system of the entire border)
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.AnnotData.PaintOffset">
+            <summary>
+            The drawing position of the entire page border (standard (96) DPI)
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.AnnotData.VisualRect">
+             <summary>
+             The rectangle within the page according to the current zoom ratio. The coordinates are relative to the rectangle that intersects the currently visible view and the page.
+            
+             are the coordinates from the top and left side of the visible page
+             
+             </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.AnnotData.CropLeft">
+            <summary>
+            Crop left (standard (96) DPI, no scaling)
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.AnnotData.CropTop">
+            <summary>
+            Crop top (standard (96) DPI, no scaling)
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.AnnotData.CurrentZoom">
+            <summary> 
+            Current zoom ratio, only updated when updating data
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.AnnotData.AnnotIndex">
+            <summary>
+            Current annotation index
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.AnnotData.PageIndex">
+            <summary>
+            Current annotation index
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.AnnotData.Rotation">
+            <summary>
+            Rotation angle
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.AnnotData.IsLogicRemoved">
+            <summary>
+            If the current page is visible but the annotation is not in the visible range
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.AnnotData.#ctor">
+            <summary>
+            Constructed function
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.AnnotData.#ctor(ComPDFKitViewer.AnnotData)">
+            <summary>
+            Copy constructor
+            </summary>
+            <param name="copyItem">
+            Copy object
+            </param>
+        </member>
+        <member name="T:ComPDFKitViewer.PageViewData">
+            <summary>
+            Data related to the page
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.PageViewData.PageIndex">
+            <summary>
+            Page index
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.PageViewData.ViewSize">
+            <summary>
+            View size (standard DPI)
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.PageViewData.RawSize">
+            <summary>
+            Raw size (PDF DPI)
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.PageViewData.Width">
+            <summary>
+            Current display width (calculated scaling factor, standard DPI)
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.PageViewData.Height">
+            <summary>
+            Current display height (calculated scaling factor, standard DPI)
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.PageViewData.Left">
+            <summary>
+            Left margin (standard DPI)
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.PageViewData.Top">
+            <summary>
+            Top margin (standard DPI)
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.PageViewData.CropLeft">
+            <summary>
+            Crop left margin (standard DPI)
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.PageViewData.CropTop">
+            <summary>
+            Crop top margin (standard DPI)
+            </summary>
+        </member>
+        <member name="T:ComPDFKitViewer.RenderPixelSource">
+            <summary>
+            Identifies where the current RenderData pixels came from.
+            </summary>
+        </member>
+        <member name="T:ComPDFKitViewer.RenderData">
+            <summary>
+            Used for rendering data (one page PDF)
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RenderData.PageIndex">
+            <summary>
+            Page index
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RenderData.RenderRect">
+            <summary>
+            Used to draw the rectangle to the data layer (standard DPI)
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RenderData.PaintRect">
+            <summary>
+            Used to draw the rectangle (standard DPI)
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RenderData.PageBound">
+            <summary>
+            Page drawing position (standard DPI)
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RenderData.ImageData">
+            <summary>
+            Image data
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RenderData.IsPooledBuffer">
+            <summary>
+            True when ImageData was rented from PixelBufferPool and must be returned after use.
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RenderData.ImageDataLength">
+            <summary>
+            Actual valid byte count in ImageData (may be less than ImageData.Length for pooled buffers).
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RenderData.ImagePixelWidth">
+            <summary>
+            Actual pixel width of ImageData. May differ from the logical PaintRect pixel width
+            when the image was clamped at the page edge (e.g. last strip). BaseView must use
+            this for WritePixels stride and DrawImage rect, not the recomputed intRect width.
+            0 means "same as intRect" (legacy / non-pooled path).
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RenderData.ImagePixelHeight">
+            <summary>
+            Actual pixel height of ImageData. Same semantics as ImagePixelWidth.
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RenderData.ImagePreFilledExact">
+            <summary>
+            True when ImageData was filled by PreFillCacheHits from an exact cache hit (same zoom).
+            DataProcessing skips image rendering only when this is true.
+            False when filled from a scaled hit (different zoom) — DataProcessing still renders
+            the exact-zoom version even though ImageData already has a blurry placeholder.
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RenderData.PixelSource">
+            <summary>
+            Source of ImageData. Used to distinguish exact pixels from temporary placeholders.
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RenderData.ImageArea">
+            <summary>
+            Render path represented by ImageData. FullPage images can cover their page
+            without the page white fallback; visible-block images still need it behind them.
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RenderData.EditGeneration">
+            <summary>
+            Edit generation represented by ImageData when rendering edit pages.
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RenderData.BlurSnapshotData">
+            <summary>
+            Blur placeholder pixels saved just before DataProcessing overwrote them with the
+            exact render.  Used by BaseView.Draw() to cross-fade blurry→exact.
+            Null when no transition is active.
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RenderData.BlurSnapshotIsPooled">
+            <summary>
+            True when BlurSnapshotData was rented from PixelBufferPool and must be returned.
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RenderData.BlendAlpha">
+            <summary>
+            Cross-fade blend factor: 0.0 = show blur only, 1.0 = show exact only.
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RenderData.BlendStartTicks">
+            <summary>
+            Stopwatch timestamp recorded when BlurSnapshotData was set.
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RenderData.CropLeft">
+            <summary>
+            Crop left margin (standard DPI)
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RenderData.CropTop">
+            <summary>
+            Crop top margin (standard DPI)
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RenderData.MediaBoxLeft">
+            <summary>
+            MediaBox left position (standard DPI)
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RenderData.MediaBoxTop">
+            <summary>
+            MediaBox top position (standard DPI)
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RenderData.CropWidth">
+            <summary>
+            Crop width (standard DPI)
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RenderData.CropHeight">
+            <summary>
+            Crop height (standard DPI)
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RenderData.CropRestore">
+            <summary>
+            whether it is  crop restore 
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.RenderData.CPDFEditPageObj">
+            <summary>
+            Content editing instantiation object
+            (Because the parsing of content editing is more time-consuming than other operations, we cache the current content editing object in the rendering data)
+            </summary>
+        </member>
+        <member name="T:ComPDFKitViewer.RenderFrame">
+            <summary>
+            Data used for rendering (the entire visible range)
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RenderFrame.IsCacheEditPage">
+            <summary>
+            Current whether to cache content editing objects
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RenderFrame.IsScrollFrame">
+            <summary>
+            Current whether this frame was created during scroll debounce.
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RenderFrame.ZoomFactor">
+            <summary>
+            Current zoom ratio
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RenderFrame.PDFDoc">
+            <summary>
+            Data layer document object
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RenderFrame.Renders">
+            <summary>
+            Used to store rendering data for each page
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RenderFrame.AnnotDataList">
+             <summary>
+            Data related to the annotation layer
+             </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RenderFrame.FrozenAnnotDataList">
+            <summary>
+            Immutable snapshot of AnnotDataList captured just before OnRenderGenerated fires.
+            UI thread reads this; background thread continues writing AnnotDataList.
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RenderFrame.DrawModes">
+            <summary>
+            Current PDF background drawing mode
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RenderFrame.Background">
+            <summary>
+            When the drawing mode is Custom, the PDF background color applied
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RenderFrame.PageIndex">
+            <summary>
+            Current page number of the page with the largest display range
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RenderFrame.IsShowAnnot">
+            <summary>
+            Set whether show annot on content edit mode.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.RenderFrame.GetRenderDatas">
+            <summary>
+            Get the sorted current page array
+            </summary>
+            <returns></returns>
+        </member>
+        <member name="T:ComPDFKitViewer.VirtualNode">
+            <summary>
+            According to the display mode, the new data structure obtained by recombining the original page data (for example, double page mode, there are two Pages in one object)
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.VirtualNode.VirtualIndex">
+            <summary>
+            The position of the current data in the entire document
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.VirtualNode.Width">
+            <summary>
+            Current display width (scaling factor calculated, standard DPI)
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.VirtualNode.Height">
+            <summary>
+            Current display height (calculated scaling factor, standard DPI)
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.VirtualNode.BaseWidth">
+            <summary>
+            Current display width (scaling factor not calculated, standard DPI)
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.VirtualNode.BaseHeight">
+            <summary>
+            Current display height (scaling factor not calculated, standard DPI)
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.VirtualNode.Top">
+            <summary>
+            Top distance (standard DPI)
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.VirtualNode.Left">
+            <summary>
+            Left distance (standard DPI)
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.VirtualNode.ArrangePagePosition(System.Int32,System.Double)">
+            <summary>
+             Arrange the page horizontally centered
+            </summary>
+        </member>
+        <member name="T:ComPDFKitViewer.CPDFViewer">
+            <summary>
+            Core display control
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.CPDFViewer.BackgroundTag">
+            <summary>
+            Internal cache of the background layer tag
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.CPDFViewer.LastViewRect">
+            <summary>
+            Internal cache of the viewport size
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.CPDFViewer.AnnotTag">
+            <summary>
+            Internal cache of the annotation layer tag
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.StickyPopup">
+            <summary>
+            Default style of the internal Note annotation popup
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.KeepPopupSticky">
+            <summary>
+            Control whether the internal Note annotation popup triggers a close event after losing focus in the input area
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.virtualNodes">
+            <summary> 
+            All display nodes of the entire document
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.pageNodes">
+            <summary>
+            Original page information of the entire document
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.RenderSpaces">
+            <summary>
+            Render spaces between pages (X is left and right, Y is up and down)
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.backgroundForPDF">
+            <summary>
+            Used to set the background color of the PDF document
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.zoomFactor">
+            <summary>
+            Used to set the current zoom ratio
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.CPDFViewer.zoomEnable">
+            <summary>
+            Control whether the current support for setting the zoom
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.CPDFViewer.resourceObjcetIndex">
+            <summary>
+            Only incremental index (used to mark different layers)
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.CPDFViewer.isCacheEditPage">
+            <summary>
+            Whether to cache content editing objects when obtaining rendering data
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.CPDFViewer.deferEmptySinglePageFrame">
+            <summary>
+            Keep the previous background frame visible while a new single-page frame has no pixels yet.
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.CPDFViewer.adornerExt">
+            <summary>
+            A decorator control used to replace the mouse style
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.CPDFViewer.IsVisibleCustomMouse">
+            <summary>
+            Whether the current custom mouse style function is enabled
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.RenderThread">
+            <summary>
+            Render thread object
+            </summary>
+        </member>
+        <member name="T:ComPDFKitViewer.CPDFViewer.RenderProcessDelegate">
+            <summary>
+            Render delegate
+            </summary>
+        </member>
+        <member name="E:ComPDFKitViewer.CPDFViewer.DrawChanged">
+            <summary>
+            Draw completed event notification
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.CurrentRenderFrame">
+            <summary>
+            Current rendering data
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.UndoManager">
+            <summary>
+            Current UndoManager object
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.CPDFViewer.isCrop">
+             <summary>
+            Whether to enable cropping
+             </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.isFormFieldHighlight">
+            <summary> 
+            Whether to highlight the form field
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.isLinkHighlight">
+            <summary>
+            Whether to highlight the link
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.IsHideFormShow">
+            <summary>
+            In Viewer, Pan mode
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.CanRender">
+            <summary>
+            Gets or sets a value indicating whether the viewer can render content.
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.IsShowAnnot">
+            <summary>
+            whether to show annot
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.StickyIconDict">
+            <summary>
+            Customize icon path data
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.CustomSignHereImage">
+            <summary>
+            custom signature display appearance sign here
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.VisibilityCustomMouse(System.Windows.Visibility,System.Windows.Input.Cursor)">
+            <summary>
+            Switch the visibility of the custom mouse
+            </summary>
+            <param name="visibility">
+            Visibility
+            </param>
+            <param name="cursors">
+            Mouse style when the custom mouse is invisible
+            </param>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.SetIsVisibleCustomMouse(System.Boolean)">
+            <summary>
+            Set whether to apply custom mouse
+            </summary>
+            <param name="isVisible">
+            Is it visible
+            </param>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.IsVisibilityMouse(System.Boolean)">
+            <summary>
+            Switch the visibility of the custom mouse without adjusting the previously cached mouse style settings
+            </summary>
+            <param name="tag">
+            Tag
+            </param>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.SetIsShowStampMouse(System.Boolean)">
+            <summary>
+            Set whether the custom mouse is enabled for stamp creation
+            </summary>
+            <param name="isVisible">
+            Is it visible
+            </param>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.GetIsShowStampMouse">
+            <summary>
+            Get whether the custom mouse is enabled for stamp creation
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.SetCustomMouseStyle(System.Byte[],System.Int32,System.Int32)">
+            <summary>
+            Set custom mouse style
+            </summary>
+            <param name="imageArray">
+            Image data
+            </param>
+            <param name="imageWidth">
+            Image width
+            </param>
+            <param name="imageHeight">
+            Image height
+            </param>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.SetStampMouseImage(System.Byte[],System.Int32,System.Int32)">
+            <summary>
+            Set custom mouse style (will not lose clarity, low performance)
+            </summary>
+            <param name="imageArray">
+            Image data
+            </param>
+            <param name="imageWidth">
+            Image width
+            </param>
+            <param name="imageHeight">
+            Image height
+            </param>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.SetStampMouseImage(System.String)">
+            <summary>
+            Set custom mouse style applied to stamp creation (the image is larger than the set maximum size, and the clarity will be lost)
+            </summary>
+            <param name="path">
+            Image path
+            </param>
+            <returns>
+            Is it successful
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.SetCustomMousePoint(System.Double,System.Double)">
+            <summary>
+            Apply mouse position
+            </summary>
+            <param name="top">
+            Top
+            </param>
+            <param name="left">
+            Left
+            </param>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.GetStampRect">
+            <summary>
+            Get the current stamp position
+            </summary>
+            <returns>
+            Rect
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.InitDoc(ComPDFKit.PDFDocument.CPDFDocument)">
+            <summary>
+            Set the document and set the data layer object to PDFViewer
+            </summary>
+            <param name="newDoc">
+            PDF Document Object
+            </param>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.SetIsCrop(System.Boolean,System.Collections.Generic.List{System.Int32})">
+            <summary>
+            Whether to enable cropping
+            </summary>
+            <param name="isCrop">
+            Whether to enable cropping
+            </param>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.GetIsCrop(System.Int32)">
+            <summary>
+            Get the current cropping status
+            </summary>
+            <param name="checkPage">
+            Page number to check
+            </param>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.CloseDocument">
+            <summary>
+            Close the current document (does not include save logic)
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.GetDocument">
+            <summary>
+            Get the data layer object set by the current PDFViewer
+            </summary>
+            <returns>
+            If it does not exist, return null
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.SetTempSyncCopyPath(System.String)">
+            <summary>
+            Set the root directory for temporary synchronization copies.
+            CPDFViewer generates the document-specific folder and file name.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.SaveTempSyncCopy">
+            <summary>
+            Save current in-memory document state to the temporary synchronization copy.
+            This does not save to the real document path.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.SyncRenderInstancesWithTempCopy">
+            <summary>
+            Synchronize render-pool document instances from the current in-memory document state.
+            This writes only to the temporary synchronization copy.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.MarkDocumentSaved">
+            <summary>
+            Mark the current document file as the saved baseline after the real Save button succeeds.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.MarkDocumentSaved(System.String)">
+            <summary>
+            Mark the specified file as the saved baseline after Save As succeeds.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.RevertToSavedBaseline">
+            <summary>
+            Discard the temporary synchronization copy and return the viewer to the last saved baseline.
+            Caller should use this before closing when the user chooses not to save changes.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.SetCacheEditPage(System.Boolean)">
+            <summary>
+            Get whether to cache content editing objects when rendering data
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.CommitContentEditingForSave">
+            <summary>
+            Commit active content editing objects before writing the document.
+            Call this before a real Save/Save As when the viewer may still be in content-edit mode.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.SaveDocumentToLoadedPath">
+            <summary>
+            Save the current document to its loaded path and mark it as the saved baseline.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.SaveDocumentToFilePath(System.String)">
+            <summary>
+            Save the current document to a target path and mark that path as the saved baseline.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.SaveDocumentCopyToFilePath(System.String)">
+            <summary>
+            Write a committed copy of the current document without changing the saved baseline.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.SaveFlattenCopyToFilePath(System.String)">
+            <summary>
+            Write a flattened copy of the current document without changing the saved baseline.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.UpdateVirtualNodes">
+            <summary>
+            Reload the current data (not only the part used for rendering, call this method when the data layer page information is modified, such as page rotation, deletion)
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.UpdataVirtualNodes">
+            <summary>
+            Compatibility wrapper for existing callers that use the old misspelled name.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.SetViewMode(ComPDFKitViewer.ViewMode)">
+            <summary>
+            Set the display mode of the view
+            </summary>
+            <param name="newView">
+            Enum value, single page, double page, single page continuous, etc.
+            </param>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.GetViewMode">
+            <summary>
+            Get the display mode of the view
+            </summary>
+            <returns>
+            Return the current view mode
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.SetFitMode(ComPDFKitViewer.FitMode)">
+            <summary>
+            Set the fill mode of the view
+            </summary>
+            <param name="fitMode">
+            Fill mode
+            </param>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.GetFitMode">
+            <summary>
+            Get the fill mode of the view
+            </summary> 
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.SetDrawModes(ComPDFKitViewer.DrawMode)">
+            <summary>
+            Set the drawing mode of the PDF
+            </summary>
+            <param name="drawModes">
+            DrawMode
+            </param>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.GetDrawModes">
+            <summary>
+            Get the drawing mode of the PDF
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.SetRenderSpaces(System.Windows.Point)">
+            <summary>
+            Set the spacing between pages
+            </summary>
+            <param name="point">
+            X is the spacing in the horizontal direction (double page mode), Y is the spacing in the vertical direction
+            </param>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.GetRenderSpaces">
+            <summary>
+            Get the spacing between pages
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.SetPDFBackground(System.UInt32)">
+            <summary>
+            Set the background color of the PDF (effective in DrawModes.Custom mode)
+            </summary>
+            <param name="pdfBackground">
+            Background color
+            </param>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.GetPDFBackground">
+            <summary>
+            Set the background color of the PDF (effective in DrawModes.Custom mode)
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.EnableZoom(System.Boolean)">
+            <summary>
+            Set the background color of the PDF (effective in DrawModes.Custom mode)
+            </summary>
+            <param name="enable"></param>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.SetZoom(System.Double)">
+            <summary>
+            Set the current zoom ratio (effective in FitMode.FitZoom mode)
+            </summary>
+            <param name="zoom">
+            Zoom factor, 1 is standard size
+            </param>
+            <returns>
+            true means setting success, false means setting failure (zoom factor is less than 0)
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.GetPageNodeByPageIndex(System.Int32)">
+            <summary>
+            Get the original data information of the specified index of the PDF document
+            </summary>
+            <param name="pageIndex">
+            Index
+            </param>
+            <returns>
+            PageViewData
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.GetZoom">
+            <summary>
+            Get the current zoom ratio
+            </summary>
+            <returns>
+            Current zoom ratio
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.SetRenderBackground(System.Windows.Media.SolidColorBrush)">
+            <summary>
+            Set the background color of PDFViewer
+            </summary>
+            <param name="brush">
+            Color brush
+            </param>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.SetRenderBackgroundDotPattern(System.Nullable{System.Windows.Media.Color})">
+            <summary>
+            Set or clear the dotted background pattern of PDFViewer.
+            </summary>
+            <param name="dotColor">
+            Dot color. Pass null to clear the dotted pattern.
+            </param>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.Dispose">
+            <summary>
+            Dispose, release resources
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.UpdateRenderFrame">
+            <summary>
+            Render the current page data again
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.UpdateAnnotFrame">
+            <summary>
+            Reload the current annotation rendering data
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.GoToPage(System.Int32,System.Windows.Point,System.Boolean)">
+            <summary>
+            Go to the specified page and position
+            </summary>
+            <param name="pageIndex">
+            Page index
+            </param>
+            <param name="pagePosition">
+            Position on the page
+            </param>
+            <returns>
+            false means jump failed
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.GetMousePointToPage(System.Int32@,System.Windows.Point@)">
+             <summary>
+             Get the current mouse position in the PDFViewer, if not, it is -1
+             </summary>
+             <param name="pageIndex">
+             Page index
+             </param>
+             <param name="pagePoint">
+            With the upper left corner of the page as the origin, the coordinates of the current mouse position (standard DPI)
+             </param>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.GetePointToPage(System.Windows.Point,ComPDFKitViewer.RenderData@,System.Windows.Point@)">
+             <summary>
+             Convert the current click position to the position in the page (related to the current DPI)
+             </summary>
+             <param name="checkPoint">
+             Current click position (PDFViewer)
+             </param>
+             <param name="renderData">
+             If it does not exist, it is null
+             </param>
+             <param name="pagePoint">
+            With the upper left corner of the page as the origin, the coordinates of the current mouse position (standard DPI)
+             </param>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.GetCurrentRenderPageForIndex(System.Int32)">
+            <summary>
+            Get the page data corresponding to the specified page index
+            </summary>
+            <param name="pageindex">
+            Page index
+            </param>
+            <returns>
+            If it does not exist, it is null
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.GetPointPageInfo(System.Windows.Point,System.Int32@,System.Windows.Rect@,System.Windows.Rect@)">
+            <summary>
+            Get the PDF page number corresponding to the current point, and the drawing range of the corresponding page
+            </summary>
+            <param name="point">
+            Current point
+            </param>
+            <param name="pageIndex">
+            Page Index
+            </param>
+            <param name="paintRect">
+            Paint Rect
+            </param>
+            <param name="pageBound">
+            Page Bound
+            </param>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.AnnotHitTest(System.Boolean)">
+            <summary>
+            Get the annotation at the current mouse position
+            </summary>
+            <returns>
+            Access to the return note, otherwise Null
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.GetAnnotForIndex(System.Int32,System.Int32)">
+            <summary>
+            Get the annotation at the specified position
+            </summary>
+            <param name="pageIndex">
+            Page index
+            </param>
+            <param name="annotIndex">
+            Annotation index
+            </param>
+            <returns>
+            BaseAnnot
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.SetStickyNotePop(ComPDFKit.Viewer.Annot.StickyPopupExt)">
+            <summary>
+            Set sticky note pop-up control
+            </summary>
+            <param name="popControl">
+            Sticky note control
+            </param>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.SetKeepDefaultPopupTag(System.Boolean)">
+            <summary>
+            Whether to keep the default pop-up tag
+            </summary>
+            <param name="keepPopup">
+            Whether to keep the default pop-up tag
+            </param>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.SetFormFieldHighlight(System.Boolean)">
+            <summary>
+            Whether to highlight the form
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.GetFormFieldHighlight">
+             <summary>
+             Get the current form highlight status
+             </summary>
+             <returns>
+            Is highlight the form
+             </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.SetLinkHighlight(System.Boolean,System.Boolean)">
+            <summary>
+            Set whether to highlight the link
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.GetLinkHighlight">
+            <summary>
+            Get the current link highlight status
+            </summary>
+            <returns>
+            Is highlight the link
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.GetLinkTextShow">
+            <summary>
+            Determines whether the link text is currently set to be displayed.
+            </summary>
+            <returns><see langword="true"/> if the link text is set to be displayed; otherwise, <see langword="false"/>.</returns>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.PageImageScale">
+            <summary>
+            PDF page image scale ratio.
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.EnableRenderPool">
+            <summary>
+            Whether to enable RenderDocPool for parallel rendering.
+            Set to false for secondary viewers (e.g. split view) to reduce native memory.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.UseMainDocumentForRendering">
+            <summary>
+            Disable RenderDocPool and release all render document instances.
+            After this call rendering uses only the main document.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.RestoreRenderPoolRendering(System.Boolean)">
+            <summary>
+            Re-enable RenderDocPool for the current document.
+            </summary>
+            <param name="syncCurrentDocument">
+            Whether to save the current in-memory document state to the temporary sync copy before rebuilding instances.
+            </param>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.EnableLog">
+            <summary>
+            Global switch for render_stats.log file output.
+            Logging is only available in DEBUG builds. Release builds always keep it disabled.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.SetCustomSignatureDrawing(System.Windows.Media.ImageSource)">
+            <summary>
+            Set the custom signature display appearance sign here
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.SetCropRestoreMode(System.Boolean)">
+            <summary>
+            Set whether the cropping can be restored
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.GetRenderCacheStats(System.Int64@,System.Int64@,System.Int64@)">
+            <summary>
+            Get render cache performance statistics.
+            Useful for measuring cache effectiveness during development/testing.
+            </summary>
+            <param name="hits">Number of cache hits (render skipped).</param>
+            <param name="misses">Number of cache misses (render executed).</param>
+            <param name="totalRenderMs">Total milliseconds spent in PDF rendering (cache misses only).</param>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.EnableRenderStatLog(System.Int32,System.String)">
+            <summary>
+            Enable periodic render cache stats logging.
+            </summary>
+            <param name="everyNFrames">Log every N render frames (e.g. 10). Set 0 to disable.</param>
+            <param name="logFilePath">Log file path. Null = exe directory "render_stats.log".</param>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.InvalidateRenderCache(System.Int32)">
+            <summary>
+            Invalidate the render cache for a specific page.
+            Call this when page content changes (annotation edit, content edit, etc.)
+            so the next render re-draws from the PDF instead of the stale cache.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.PatchEditPageCache(System.Int32,System.Windows.Rect,System.Byte[],System.Int32,System.Int32)">
+            <summary>
+            Write pre-rendered pixel data directly into the full-page cache.
+            Used when the caller already rendered the edit region (e.g. ReDrawBackgroundForBuffer)
+            so we avoid a redundant RenderPageBitmapWithMatrix call.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.PatchEditPageCache(System.Int32,System.Windows.Rect)">
+            <summary>
+            Patch the full-page render cache with locally rendered edit pixels.
+            Called after DrawUpdateText to update the cache in-place so that
+            scrolling away and back shows updated content without a full re-render.
+            Falls back to MarkEditDirtyPage if the cache entry does not exist yet.
+            </summary>
+            <param name="pageIndex">Zero-based page index.</param>
+            <param name="pdfRect">Edited area in PDF coordinate space.</param>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.ClearRenderCache">
+            <summary>
+            Clear the entire render cache.
+            Call this when the document is replaced or all pages may have changed.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.GetPageIndexByScrollOffset(System.Double)">
+            <summary>
+            Get the page index corresponding to the given vertical scroll offset.
+            Designed for real-time page number display: subscribe to ScrollViewer.ScrollChanged
+            and call this method with the new VerticalOffset to get the current page index immediately,
+            without waiting for rendering to complete.
+            </summary>
+            <param name="verticalOffset">
+            Vertical scroll offset. Pass a negative value to use the current VerticalOffset automatically.
+            </param>
+            <returns>
+            Zero-based page index of the page with the largest visible area at the given offset.
+            Returns -1 if the document is not loaded or has no pages.
+            </returns>
+        </member>
+        <member name="F:ComPDFKitViewer.CPDFViewer._isRendering">
+            <summary>
+            In the rendering process,
+            Shouldn't Magnificat PDF
+            </summary>
+        </member>
+        <member name="E:ComPDFKitViewer.CPDFViewer.OnRenderFinish">
+             <summary>
+            
+             </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.ZoomDebounceMs">
+            <summary>
+            Milliseconds of inactivity after the last SetZoom call before the exact render fires.
+            Default 150 ms.  Set to 0 to disable debounce.
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.BlendDurationMs">
+            <summary>
+            Duration of the blur-to-exact cross-fade in milliseconds. Default 200 ms.
+            Set to 0 to disable cross-fade.
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.RenderStripCount">
+            <summary>
+            Number of horizontal strips to split each page's visible rect into.
+            Each strip renders independently and fires an intermediate UI update.
+            Default 3. Set to 1 to disable strip splitting.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.#ctor">
+            <summary>
+            Constructor
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.OnRender(System.Windows.Media.DrawingContext)">
+            <inheritdoc/>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.OnRenderSizeChanged(System.Windows.SizeChangedInfo)">
+            <summary>
+            Updated when control size changes
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.CalcZoomForFitMode(ComPDFKitViewer.FitMode)">
+            <summary>
+            Calculates the zoom factor to use for the PDF view according to the specified fit mode.
+            </summary>
+            <param name="mode">Fit mode (e.g. FitWidth, FitHeight, FitOriginal, FitZoom).</param>
+            <returns>The calculated zoom factor.</returns>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.ArrangePage(System.Double,System.Double)">
+            <summary>
+            Adjust page display size
+            </summary>
+            <param name="viewportHeight">
+            Viewport height
+            </param>
+            <param name="zoom">
+            zoom factor
+            </param>
+            <returns>
+            Size
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.AdjustAlign(System.Int32,System.Double)">
+            <summary>
+            Adjust content horizontally centered
+            </summary>
+            <param name="viewportWidth">
+            Viewport width
+            </param>
+            <param name="zoom">
+            zoom factor
+            </param>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.GetVisualChild(System.Int32)">
+            <inheritdoc/>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.VisualChildrenCount">
+            <inheritdoc/>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.InitBaseRenderLayer">
+            <summary>
+            Create the basic background layer and annotation layer
+            </summary> 
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.InsertView(System.Int32,ComPDFKitViewer.Layer.BaseLayer)">
+            <summary>
+            Insert a new layer at the specified position
+            </summary>
+            <param name="index">
+            The target position index to be inserted
+            </param>
+            <param name="draw">
+            The new lay
+            er to be inserted
+            </param>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.GetMaxViewIndex">
+            <summary>
+            Get the total number of layers currently added
+            </summary>
+            <returns>
+             The total number of layers currently added
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.GetBackgroundTag">
+            <summary>
+            Get the current default background layer identifier
+            </summary>
+            <returns>
+            The current default background layer identifier
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.GetAnnotViewTag">
+            <summary>
+            Get the current default annotation layer identifier
+            </summary>
+            <returns>
+            The current default annotation layer identifier
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.GetViewForTag(System.Int32)">
+            <summary>
+            Get the layer object with the specified Tag
+            </summary>
+            <param name="Tag">
+            The tag of the position to be obtained
+            </param>
+            <returns>
+            Current layer, if not found, return null
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.GetView(System.Int32)">
+            <summary> 
+            Get the layer object at the specified position
+            </summary>
+            <param name="index">
+            Position index to be obtained.
+            </param>
+            <returns>Specified position, if not found, return null.</returns>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.RemoveView(ComPDFKitViewer.Layer.BaseLayer)">
+            <summary>
+            Remove the specified layer.
+            </summary>
+            <param name="draw">The layer object to be removed.</param>
+            <returns>Successful removal returns true, otherwise false.</returns>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.GetViewIndexForLayer(ComPDFKitViewer.Layer.BaseLayer)">
+            <summary>
+            Get the current object corresponding to the drawing layer.
+            </summary>
+            <param name="draw">Need to get the object of the layer.</param>
+            <returns>Current layer, if not found, return -1.</returns>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.RemoveViewOfIndex(System.Int32)">
+            <summary>
+            Remove the specified position of the layer.
+            </summary>
+            <param name="index">The position to be removed.</param>
+            <returns>Successful removal returns true, otherwise false.</returns>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.StartDraw">
+            <summary>
+            Draw the content (once).
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.StartDrawAnnot">
+            <summary>
+            Only draw the annotation layer (once).
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.SetIsShowWidget(System.Boolean)">
+            <summary>
+            Set whether to display Widget.
+            </summary>
+            <param name="isShowWidget">true to display, otherwise to hide</param>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.SetIsShowAnnot(System.Boolean)">
+            <summary>
+            Set whether to display the annotation.
+            </summary>
+            <param name="isShowAnnot">true to display, otherwise to hide</param>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.SetIsHideAnnotForType(System.Collections.Generic.List{ComPDFKit.PDFAnnotation.C_ANNOTATION_TYPE})">
+            <summary>
+            Set the annotation type to be hidden.
+            </summary>
+            <param name="hideType">Annotation type to be hidden.</param>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.mouseWheelDistance">
+            <summary>
+            The size of the scroll bar each time it moves
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.ScrollStride">
+            <summary>
+            The step distance for each mouse wheel scroll relative to the document display area
+            <br></br>
+            Range 1-100
+            <br></br>
+            100 means the distance moved each time is equal to the size of the display area
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.ExtendSize">
+            <summary>
+            The size of the entire document after splicing (equivalent to the rectangle mapped by the entire scroll bar)
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.ScrollPoint">
+            <summary>
+            Current scroll bar position
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.CPDFViewer.CurrentNode">
+            <summary>
+            Current page node (single page mode)
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.CPDFViewer.IsVerifySpaces">
+            <summary> 
+            Current page node (single page mode)
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.CanVerticallyScroll">
+            <inheritdoc/>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.CanHorizontallyScroll">
+            <inheritdoc/>
+        </member>
+        <member name="E:ComPDFKitViewer.CPDFViewer.MouseWheelZoomHandler">
+            <summary>
+            Mouse wheel event
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.ExtentWidth">
+            <inheritdoc/>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.ExtentHeight">
+            <inheritdoc/>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.ViewportWidth">
+            <inheritdoc/>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.ViewportHeight">
+            <inheritdoc/>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.HorizontalOffset">
+            <inheritdoc/>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.VerticalOffset">
+            <inheritdoc/>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.ScrollOwner">
+            <inheritdoc/>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.LineDown">
+            <inheritdoc/>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.LineLeft">
+            <inheritdoc/>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.LineRight">
+            <inheritdoc/>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.LineUp">
+            <inheritdoc/>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.MakeVisible(System.Windows.Media.Visual,System.Windows.Rect)">
+            <inheritdoc/>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.MouseWheelDown">
+            <inheritdoc/>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.MouseWheelLeft">
+            <inheritdoc/>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.MouseWheelRight">
+            <inheritdoc/>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.MouseWheelUp">
+            <inheritdoc/>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.PageDown">
+            <summary>
+            Shortcut key, turn down
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.PageLeft">
+            <summary>
+            Shortcut key, turn left
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.PageRight">
+            <summary>
+            Shortcut key, turn right
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.PageUp">
+            <summary>
+            Shortcut key, turn up
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.SetHorizontalOffset(System.Double)">
+            <inheritdoc/>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.SetVerticalOffset(System.Double)">
+            <inheritdoc/>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.SetVerticalOffset(System.Double,System.Boolean,System.Boolean,System.Boolean)">
+            <summary>
+            Set the vertical scroll bar position
+            </summary>
+            <param name="offset">
+            The position of the scroll bar
+            </param>
+            <param name="repaint">
+            Whether to redraw the display
+            </param>
+            <param name="skipCheck"> 
+            Skip single page mode scroll position correction calculation
+            </param>
+            <param name="mouseWheelUp">
+            Whether the mouse wheel scrolls up
+            </param>
+        </member>
+        <member name="T:ComPDFKitViewer.Helper.ArrowHelper">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.Helper.ArrowHelper.HasStartArrow">
+            <summary>
+            has start arrow
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.Helper.ArrowHelper.IsStartClosed">
+            <summary>
+            is start arrow closed
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.Helper.ArrowHelper.HasEndArrow">
+            <summary>
+            has end arrow
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.Helper.ArrowHelper.IsEndClosed">
+            <summary> 
+            is end arrow closed
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.Helper.ArrowHelper.ArrowAngle">
+            <summary>
+            arrow angle
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.Helper.ArrowHelper.ArrowLength">
+            <summary>
+            arrow length
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.Helper.ArrowHelper.LineStart">
+            <summary>
+            line start point
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.Helper.ArrowHelper.LineEnd">
+            <summary>
+            line end point
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.Helper.ArrowHelper.Body">
+            <summary>
+            line body
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.Helper.ArrowHelper.StartSharp">
+            <summary>
+            start arrow shape
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.Helper.ArrowHelper.EndSharp">
+            <summary>
+            end arrow shape
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.ArrowHelper.#ctor">
+            <summary>
+            arrow helper
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.ArrowHelper.CreateLineBody">
+            <summary>
+            create line body
+            </summary>
+            <returns>
+            line body
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.ArrowHelper.CreateStartArrow">
+            <summary>
+            create start arrow
+            </summary>
+            <returns>
+            start arrow's path figure
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.ArrowHelper.CreateEndArrow">
+            <summary>
+            create end arrow
+            </summary>
+            <returns>
+            end arrow's path figure
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.ArrowHelper.BuildArrowBody">
+            <summary>
+            Create arrow path
+            </summary>
+            <returns>
+            arrow path
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.ArrowHelper.CreateStartOpenArrow">
+            <summary>
+            draw start arrow
+            </summary>
+            <returns>
+            start arrow's path figure
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.ArrowHelper.CreateEndOpenArrow">
+            <summary>
+            draw end arrow
+            </summary>
+            <returns>
+            end arrow's path figure
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.ArrowHelper.CreateStartReverseArrow">
+            <summary>
+            draw start arrow(reverse)
+            </summary>
+            <returns>
+            start arrow's path figure
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.ArrowHelper.CreateEndReverseArrow">
+            <summary>
+            draw end arrow(reverse)
+            </summary>
+            <returns>
+            end arrow's path figure
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.ArrowHelper.CreateStartButtArrow">
+            <summary>
+            draw start butt arrow
+            </summary>
+            <returns>
+            start arrow's path figure
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.ArrowHelper.CreateEndButtArrow">
+            <summary>
+            draw end butt arrow
+            </summary>
+            <returns>
+            end arrow's path figure
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.ArrowHelper.CreateStartDiamondArrow">
+            <summary>
+            create start diamond arrow
+            </summary>
+            <returns></returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.ArrowHelper.CreateEndDiamondArrow">
+            <summary>
+            draw end diamond arrow
+            </summary>
+            <returns>
+            end arrow's path figure
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.ArrowHelper.CreateStartRoundArrow">
+            <summary>
+            draw start round arrow
+            </summary>
+            <returns>
+            start arrow's path figure
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.ArrowHelper.CreateEndRoundArrow">
+            <summary>
+            draw end round arrow
+            </summary>
+            <returns>
+            end arrow's path figure
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.ArrowHelper.CreateStartSquareArrow">
+            <summary>
+            draw start square arrow
+            </summary>
+            <returns>
+            start arrow's path figure
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.ArrowHelper.CreateEndSquareArrow">
+            <summary>
+            draw end square arrow
+            </summary>
+            <returns>
+            end arrow's path figure
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.ArrowHelper.CreateStartSlashArrow">
+            <summary>
+            draw start slash arrow
+            </summary>
+            <returns>
+            start arrow's path figure
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.ArrowHelper.CreateEndSlashArrow">
+            <summary>
+            draw end slash arrow
+            </summary>
+            <returns>
+            end arrow's path figure
+            </returns>
+        </member>
+        <member name="T:ComPDFKitViewer.Helper.IHistory">
+            <summary>
+            IHistory
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.IHistory.Undo">
+            <summary>
+            Undo
+            </summary>
+            <returns>
+            Is success
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.IHistory.Redo">
+            <summary>
+            Redo
+            </summary>
+            <returns>
+            Is success
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.IHistory.Check(ComPDFKitViewer.Helper.IHistory,System.Boolean,System.Boolean,System.Boolean)">
+            <summary>
+            Check
+            </summary>
+            <param name="changeItem">
+            changeItem 
+            </param>
+            <param name="undo">
+            undo
+            </param>
+            <param name="redo">
+            redo
+            </param>
+            <param name="add"></param>
+        </member>
+        <member name="T:ComPDFKitViewer.Helper.HistoryAction">
+            <summary>
+            HistoryAction
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.Helper.HistoryAction.Add">
+            <summary>
+            Add
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.Helper.HistoryAction.Remove">
+            <summary>
+            Remove
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.Helper.HistoryAction.Update">
+            <summary>
+            Update
+            </summary>
+        </member>
+        <member name="T:ComPDFKitViewer.Helper.PixelBufferPool">
+            <summary>
+            A lightweight pool for pixel byte[] buffers used in PDF rendering.
+            Avoids repeated large object heap allocations that cause GC pressure.
+            
+            Thread safety: The pool uses locking internally and is safe for concurrent access
+            from render thread (Rent) and UI thread (Return).
+            
+            Design: Returned arrays may be larger than requested (bucketed by power-of-2).
+            Callers must track the actual required length separately.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.PixelBufferPool.Rent(System.Int32)">
+            <summary>
+            Rent a byte[] buffer of at least the specified size.
+            The returned array may be larger than requested.
+            </summary>
+            <param name="minimumLength">The minimum required length.</param>
+            <returns>A byte[] of at least minimumLength. Never null.</returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.PixelBufferPool.Return(System.Byte[])">
+            <summary>
+            Return a previously rented buffer to the pool.
+            Callers that only partially fill rented buffers must clear them after Rent.
+            </summary>
+            <param name="buffer">The buffer to return. Null buffers are ignored.</param>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.PixelBufferPool.Clear">
+            <summary>
+            Clear all pooled buffers. Call when document is closed or on memory pressure.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.PixelBufferPool.GetBucketSize(System.Int32)">
+            <summary>
+            Round up to the next power of 2 for bucketing.
+            </summary>
+        </member>
+        <member name="T:ComPDFKitViewer.Helper.RenderQueueItem">
+            <summary>
+            Represents a render task with resolution information for progressive rendering.
+            Enables low-res preview followed by high-res refinement.
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.Helper.RenderQueueItem.RenderFrame">
+            <summary>
+            Render frame data (pages to render)
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.Helper.RenderQueueItem.ResolutionScale">
+            <summary>
+            Resolution scale: 1.0 = full, 0.5 = half, 0.25 = quarter resolution
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.Helper.RenderQueueItem.Priority">
+            <summary>
+            Priority: higher value = higher priority (processed first)
+            Full resolution (1.0) should have lower priority than preview (0.25)
+            to ensure preview shows first
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.Helper.RenderQueueItem.TaskId">
+            <summary>
+            Task ID for tracking and deduplication
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.Helper.RenderQueueItem.CreatedTickMs">
+            <summary>
+            Timestamp when task was created
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderQueueItem.ShouldReplaceLowerPriority(ComPDFKitViewer.Helper.RenderQueueItem)">
+            <summary>
+            Check if this task should replace an earlier task with same content but lower priority
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderQueueItem.CreatePreview(ComPDFKitViewer.RenderFrame,System.String)">
+            <summary>
+            Create a preview render task (low resolution, high priority)
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderQueueItem.CreateRefinement(ComPDFKitViewer.RenderFrame,System.String)">
+            <summary>
+            Create a refinement render task (medium resolution, medium priority)
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderQueueItem.CreateFinal(ComPDFKitViewer.RenderFrame,System.String)">
+            <summary>
+            Create a final render task (full resolution, low priority)
+            </summary>
+        </member>
+        <member name="E:ComPDFKitViewer.Helper.RenderThread.QualityUpgradeReady">
+            <summary>
+            Fired from the prefetch thread after a scale-placeholder page is upgraded to
+            exact-zoom quality and cached. The subscriber should schedule a fresh render
+            so the UI switches from the blurry placeholder to the sharp cached version.
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.Helper.RenderThread.FullPageCacheSizeLimit">
+            <summary>
+            Max bytes for a single full-page render to be eligible for full-page caching.
+            Above this threshold, only the visible area is cached.
+            Default 48MB — covers A4 at 300% (~30MB). Total cache is bounded by 256MB LRU.
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.Helper.RenderThread.PrefetchAhead">
+            <summary>How many pages ahead to prefetch. 0 = disabled.</summary>
+        </member>
+        <member name="P:ComPDFKitViewer.Helper.RenderThread.PrefetchBehind">
+            <summary>How many pages behind to prefetch. 0 = disabled.</summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.HasCacheForPage(System.Int32)">
+            <summary>
+            Returns true if the page render cache has any entry for the given page index.
+            Thread-safe — safe to call from the UI thread.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.InvalidatePage(System.Int32)">
+            <summary>
+            Invalidate cached renders for a specific page (call from UI thread when page content changes).
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.ClearCache">
+            <summary>
+            Invalidate the entire render cache (call when document changes or is closed).
+            Also clears thumbnails and quality-upgrade state.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.FlushDirtyInvalidations">
+            <summary>
+            Drain pending invalidations into the cache. Called at the start of each render frame.
+            Must only be called from the render thread.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.BeginForegroundRenderOp">
+            <summary>
+            Increment the foreground render counter.
+            Called from the main render worker only; prefetch does not participate.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.EndForegroundRenderOp">
+            <summary>
+            Decrement the foreground render counter.
+            Called from the main render worker only; prefetch does not participate.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.BeginMainDocumentRenderOp">
+            <summary>
+            Increment the main-document render counter; fires OnRenderBegin on 0→1 transition.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.EndMainDocumentRenderOp">
+            <summary>
+            Decrement the main-document render counter; fires OnRenderFinish on 1→0 transition.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.BuildFullPageCacheKey(ComPDFKitViewer.RenderData,ComPDFKitViewer.RenderFrame,System.Boolean)">
+            <summary>
+            Build a cache key from the current render data and frame parameters.
+            </summary>
+            <summary>
+            Build cache key for full-page mode (rect fields all zero).
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.BuildVisibleAreaCacheKey(ComPDFKitViewer.RenderData,ComPDFKitViewer.RenderFrame,System.Int32,System.Int32,System.Int32,System.Int32,System.Boolean)">
+            <summary>
+            Build cache key for visible-area mode (rect fields set to exact visible pixel coords).
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.ComputeVisiblePixelRect(ComPDFKitViewer.RenderData,System.Int32@,System.Int32@,System.Int32@,System.Int32@)">
+            <summary>
+            Compute the visible portion's pixel offset and size within the full page.
+            Matches the intRect formula in PDFHelper.GetPDFImage (non-crop path).
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.ComputeFullPagePixelSize(ComPDFKitViewer.RenderData,System.Int32@,System.Int32@)">
+            <summary>
+            Compute full page pixel dimensions (the entire page at current zoom + scale).
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.CreateAlignedVisRenderData(ComPDFKitViewer.RenderData,System.Int32,System.Int32,System.Int32,System.Int32)">
+            <summary>
+            Create a RenderData that renders a block-aligned strip of the page.
+            alignedSrcX/alignedSrcY/alignedW/alignedH are in physical pixels (post-DPI, post-PageImageScale).
+            Converts back to WPF standard units for RenderRect so PDFHelper.GetPDFImage renders
+            exactly the requested region.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.EnsureThumbnailInFullCache(ComPDFKitViewer.RenderData,ComPDFKitViewer.RenderFrame,ComPDFKit.PDFDocument.CPDFDocument)">
+            <summary>
+            Ensures a 1× full-page render exists in _fullPageCache for the given page.
+            Called from the Vis-path miss branch so that PreFillCacheHits can serve a
+            blurry-but-correct placeholder via TryGetScaled on subsequent Vis misses,
+            instead of showing nothing (blank/stale frame).
+            Only renders if no full-page entry exists yet — subsequent calls are instant.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.PreFillCacheHits(ComPDFKitViewer.RenderFrame,System.Boolean,System.Boolean)">
+             <summary>
+             Synchronously fill render data from cache on the calling (UI) thread.
+             Call this after UpdateRenderFrame but before InvalidateVisual so that
+             Draw() immediately shows images for cached pages — no blank flash.
+             DataProcessing skips pages already filled here (imagePreFilled check).
+             Thread-safe: PageRenderCache has internal locking.
+            
+             For multi-strip pages (RenderStripCount > 1) the blur placeholder is extracted
+             in one combined TryGetScaled call covering all strips, then split by strip width.
+             This guarantees pixel-continuous boundaries between strips — no seam lines.
+             </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.ReturnBuffer(System.Byte[])">
+            <summary>
+            Returns a pooled pixel buffer to the pool. Called from CPDFViewer._blendTimer
+            when the blur→exact cross-fade animation completes for a page.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.GetFramePrefetchPageRange(ComPDFKitViewer.RenderFrame,System.Int32@,System.Int32@)">
+            <summary>
+            Page window whose lower-zoom placeholders are still useful after a zoom change.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.SchedulePrefetch(ComPDFKitViewer.RenderFrame)">
+            <summary>
+            Enqueue adjacent pages for prefetch after rendering a frame.
+            Called at the end of DataProcessing (render thread only).
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.PrefetchWorker">
+            <summary>
+            Background prefetch thread loop. Runs at BelowNormal priority.
+            Exits after 5 seconds of idle (no work).
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.TryPromoteToExact(ComPDFKitViewer.RenderData,ComPDFKitViewer.RenderFrame)">
+            <summary>
+            Attempts to upgrade a strip from a blurry placeholder to exact cache data.
+            Called at the start of DataProcessing, after the previous render has completed
+            and populated the Vis/Full caches.  If an exact entry is now available, the blurry
+            buffer is returned to the pool and renderData is filled with exact pixels.
+            Returns true if upgraded; false if the cache still lacks an exact entry (blurry
+            placeholder is left untouched).
+            </summary>
+        </member>
+        <member name="T:ComPDFKitViewer.Helper.WriteableBitmapPool">
+             <summary>
+             A lightweight pool for WriteableBitmap objects used in PDF page rendering.
+             WriteableBitmap is UI-thread-affine — this pool must only be accessed from the UI thread.
+            
+             Dimensions are quantized to multiples of 128 so that small size variations
+             (e.g., from scrolling) share the same pool bucket.
+             Callers must use WritePixels with the exact needed rect and CroppedBitmap or
+             explicit draw rect to avoid rendering the extra padding.
+             </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.Helper.WriteableBitmapPool.QuantizeStep">
+            <summary>
+            Quantize granularity in pixels. Dimensions are rounded up to this multiple.
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.Helper.WriteableBitmapPool.MaxPerKey">
+            <summary>
+            Maximum number of bitmaps to keep per size key.
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.Helper.WriteableBitmapPool.MaxTotal">
+            <summary>
+            Maximum total bitmaps across all keys. Prevents unbounded growth.
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.Helper.WriteableBitmapPool.MaxTotalBytes">
+            <summary>
+            Maximum total bytes retained by the pool.
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.Helper.WriteableBitmapPool.MaxSingleBitmapBytes">
+            <summary>
+            Maximum single bitmap size eligible for pooling.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.WriteableBitmapPool.Rent(System.Int32,System.Int32)">
+            <summary>
+            Rent a WriteableBitmap that is at least (width x height).
+            The returned bitmap may be larger (quantized to 128px multiples).
+            Caller must track actual width/height for WritePixels and DrawImage.
+            Must be called on the UI thread.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.WriteableBitmapPool.Return(System.Windows.Media.Imaging.WriteableBitmap)">
+            <summary>
+            Return a WriteableBitmap to the pool.
+            Must be called on the UI thread.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.WriteableBitmapPool.Clear">
+            <summary>
+            Clear all pooled bitmaps. Call when document is closed or on memory pressure.
+            Must be called on the UI thread.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.WriteableBitmapPool.Quantize(System.Int32)">
+            <summary>
+            Round up to the nearest multiple of QuantizeStep.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.WriteableBitmapPool.MakeKey(System.Int32,System.Int32)">
+            <summary>
+            Pack width and height into a single long key.
+            </summary>
+        </member>
+        <member name="T:ComPDFKitViewer.Helper.UndoAction">
+            <summary>
+            Undo/Redo Manager class, the usage method is as follows:
+            First get the singleton through the GetCurrent method,
+            Then call the AddHistory method of the singleton to add a history record (the parameter is an object that implements the History (undo/redo method) interface)
+            Then call the Undo/Redo method of UndoManager
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.Helper.UndoAction.Add">
+            <summary>
+            Add
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.Helper.UndoAction.Undo">
+            <summary>
+            Undo
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.Helper.UndoAction.Redo">
+            <summary>
+            redo
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.Helper.UndoAction.Custom">
+            <summary>
+            Custom
+            </summary>
+        </member>
+        <member name="T:ComPDFKitViewer.Helper.UndoManager">
+            <summary>
+            Undo/Redo Manager class
+            </summary>
+        </member>
+        <member name="E:ComPDFKitViewer.Helper.UndoManager.PropertyChanged">
+            <summary>
+            Singleton
+            </summary>
+        </member>
+        <member name="E:ComPDFKitViewer.Helper.UndoManager.HistoryChanged">
+            <summary>
+            Singleton
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.UndoManager.RemoveUndoHistoryForType(System.Type)">
+            <summary>
+            Remove Undo History
+            </summary>
+            <param name="type">
+            Type of history, must implement <see cref="T:ComPDFKitViewer.Helper.IHistory"/> interface
+            </param> 
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.UndoManager.RemoveRedoHistoryForType(System.Type)">
+            <summary>
+            Remove Redo History
+            </summary>
+            <param name="type">
+            Type of history, must implement <see cref="T:ComPDFKitViewer.Helper.IHistory"/> interface
+            </param> 
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.UndoManager.Undo">
+            <summary>
+            Undo
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.UndoManager.Redo">
+            <summary>
+            Redo
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.UndoManager.AddHistory(ComPDFKitViewer.Helper.IHistory)">
+            <summary>
+            Add History
+            </summary>
+            <param name="historyItem">
+              History Item
+            </param>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.UndoManager.InvokeHistoryChanged(System.Object,System.Collections.Generic.KeyValuePair{ComPDFKitViewer.Helper.UndoAction,ComPDFKitViewer.Helper.IHistory})">
+            <summary>
+            History changed event
+            </summary>
+            <param name="sender"></param>
+            <param name="e"></param>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.WPFHelper.RotateImage(System.Windows.Media.Imaging.WriteableBitmap,System.Windows.Media.Imaging.Rotation)">
+            <summary>
+            rotate image
+            </summary>
+            <param name="image">
+            image object
+            </param>
+            <param name="rotation">
+            rotation angle
+            </param>
+            <returns>
+            rotated image
+            </returns>
+        </member>
+        <member name="T:ComPDFKitViewer.Helper.BinaryStructConverter">
+            <summary>
+            bitmap struct converter
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.BinaryStructConverter.FromByteArray``1(System.Byte[])">
+            <summary>
+            Convert a structure to a byte array
+            </summary>
+            <typeparam name="T">
+            Structure type
+            </typeparam>
+            <param name="bytes">
+            byte array
+            </param>
+            <returns>
+            Structure
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.BinaryStructConverter.ToByteArray``1(``0)">
+            <summary>
+            Convert a structure to a byte array
+            </summary>
+            <typeparam name="T">
+            Structure type
+            </typeparam>
+            <param name="obj">
+            Structure
+            </param>
+            <returns>
+            byte array
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.BinaryStructConverter.ImageFromClipboardDib">
+            <summary>
+            Get image from clipboard
+            </summary>
+            <returns></returns>
+        </member>
+        <member name="T:ComPDFKitViewer.Helper.DpiHelper">
+            <summary>
+            DPI Helper
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.Helper.DpiHelper.Dpi">
+            <summary>
+            DPI
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.DpiHelper.ReGetDpi">
+            <summary>
+            Reget DPI
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.DpiHelper.CurrentNumToStandardNum(System.Double)">
+            <summary>
+            Convert current number to standard DPI
+            </summary>
+            <param name="oldNum">
+            old number
+            </param>
+            <returns>
+            new number
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.DpiHelper.StandardNumToPDFNum(System.Double)">
+            <summary>
+            Convert standard DPI to PDF DPI
+            </summary>
+            <param name="oldNum">
+            old number
+            </param>
+            <returns>
+            new number
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.DpiHelper.StandardNumToCurrentNum(System.Double)">
+            <summary>
+            Convert standard DPI to current DPI
+            </summary>
+            <param name="oldNum">
+            old number
+            </param>
+            <returns>
+            new number
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.DpiHelper.PDFNumToStandardNum(System.Double)">
+            <summary>
+            Convert PDF DPI to standard DPI
+            </summary>
+            <param name="oldNum">
+            old number
+            </param>
+            <returns>
+            new number
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.DpiHelper.CurrentRectToStandardRect(System.Windows.Rect)">
+            <summary> 
+            current rect to standard DPI
+            </summary>
+            <param name="oldRect">
+            old value
+            </param>
+            <returns>
+            new value
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.DpiHelper.CurrentPointToStandardPoint(System.Windows.Point)">
+            <summary>
+            standard DPI to current DPI
+            </summary>
+            <param name="oldPoint">
+            old value
+            </param>
+            <returns>
+            new value
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.DpiHelper.StandardRectToCurrentRect(System.Windows.Rect)">
+            <summary>
+            standard DPI to current DPI
+            </summary>
+            <param name="oldRect">
+            old value
+            </param>
+            <returns>
+            new value
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.DpiHelper.StandardPointToCurrentPoint(System.Windows.Point)">
+            <summary>
+            standard DPI to current DPI
+            </summary>
+            <param name="oldPoint">
+            old value
+            </param>
+            <returns>
+            new value
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.DpiHelper.StandardRectToPDFRect(System.Windows.Rect)">
+            <summary>
+            standard DPI to PDF DPI
+            </summary>
+            <param name="oldRect">
+            old value
+            </param>
+            <returns>
+            new value
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.DpiHelper.StandardPointToPDFPoint(System.Windows.Point)">
+            <summary>
+            standard DPI to PDF DPI
+            </summary>
+            <param name="oldPoint">
+            old value
+            </param>
+            <returns>
+            new value
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.DpiHelper.PDFRectToStandardRect(System.Windows.Rect)">
+            <summary>
+            PDF DPI to standard DPI
+            </summary>
+            <param name="oldRect">
+            old value
+            </param>
+            <returns>
+            new value
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.DpiHelper.PDFPointToStandardPoint(System.Windows.Point)">
+            <summary>
+            PDF DPI to standard DPI
+            </summary>
+            <param name="oldPoint">
+            old value
+            </param>
+            <returns>
+            new value
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.PageViewHelper.InvalidateAnnotCache(ComPDFKit.PDFDocument.CPDFDocument,System.Int32)">
+            <summary>
+            Invalidate cached annotation data for a specific page (call after annotation edit).
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.PageViewHelper.ClearAnnotCache(ComPDFKit.PDFDocument.CPDFDocument)">
+            <summary>
+            Clear all cached annotation data for a document (call on document close/replace).
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.PageViewHelper.GetPageViewData(ComPDFKit.PDFDocument.CPDFDocument,ComPDFKitViewer.CPDFViewer,System.Boolean)">
+            <summary>
+            get page view data from data layer
+            </summary>
+            <param name="pdfDoc">
+            pdf document
+            </param>
+            <param name="pdfViewer">
+            pdf viewer
+            </param>
+            <returns>
+            page view data list
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.PageViewHelper.GetPageAnnotCoreList(ComPDFKit.PDFDocument.CPDFDocument,System.Int32,System.Boolean,System.Boolean)">
+            <summary>
+            get page view data from xml
+            </summary>
+            <param name="Document">
+            pdf document
+            </param>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.PageViewHelper.RefreshAnnotPositions(System.Collections.Generic.List{ComPDFKitViewer.AnnotData},System.Boolean,ComPDFKit.PDFDocument.CPDFDocument,System.Int32)">
+            <summary>
+            Refresh annotation positions from the SDK (called on cache hit to reflect moves/edits).
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.PageViewHelper.UpdateAnnotRect(ComPDFKitViewer.AnnotData,ComPDFKit.PDFAnnotation.CPDFAnnotation,System.Boolean,ComPDFKit.Import.CRect)">
+            <summary>
+            Read current rect from annotation and write to AnnotData.ClientRect.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.PageViewHelper.GetVirtualNodes(System.Collections.Generic.List{ComPDFKitViewer.PageViewData},ComPDFKitViewer.ViewMode)">
+            <summary>
+            calculate page view data by view mode
+            </summary>
+            <param name="pageDataList">
+            page data list
+            </param>
+            <param name="view">
+            view mode
+            </param>
+            <returns>
+            virtual node list
+            </returns>
+        </member>
+        <member name="T:ComPDFKitViewer.Layer.AnnotLayer">
+            <summary>
+            annotation layer
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.Layer.AnnotLayer.HighlightsList">
+            <summary>
+            Used to handle special cases of highlighted comments
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.Layer.AnnotLayer.RedactionList">
+            <summary>
+            Used to handle special cases of marked ciphertext comments
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Layer.AnnotLayer.#ctor">
+            <summary>
+            annotation layer
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Layer.AnnotLayer.Draw">
+            <summary>
+            draw
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.Layer.AnnotLayer.HasHighlightsOrRedactions">
+            <summary>
+            Returns true if Draw() collected deferred highlight or redaction annotations.
+            Must be checked AFTER Draw() is called (HighlightsList/RedactionList are populated there).
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Layer.AnnotLayer.GetAnnotListForType(ComPDFKit.PDFAnnotation.C_ANNOTATION_TYPE)">
+            <summary>
+            Get all annotations of a certain type
+            </summary>
+            <param name="annotType">
+            Annotation type
+            </param>
+            <returns>
+            Annotation list
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Layer.AnnotLayer.GetAnnotForIndex(System.Int32,System.Int32)">
+            <summary>
+            Get annotation by index
+            </summary>
+            <param name="PageIndex">
+            Page index
+            </param>
+            <param name="AnnotIndex">
+            Annotation index
+            </param>
+            <returns>
+            Annotation
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Layer.AnnotLayer.DrawHighlights(System.Windows.Media.Imaging.WriteableBitmap,System.Windows.Rect)">
+            <summary>
+            Draw deferred highlight and redaction annotations.
+            </summary>
+            <param name="writeBitmap">Background bitmap used for cache misses.</param>
+            <param name="sourceDpiBounds">Visible source bounds in current DPI pixels.</param>
+        </member>
+        <member name="M:ComPDFKitViewer.Layer.AnnotLayer.AnnotHitTest(System.Windows.Point,System.Int32,System.Windows.Point)">
+            <summary>
+            Hit test
+            </summary>
+            <param name="point">
+            Mouse point
+            </param>
+            <returns>
+            Annotation
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Layer.AnnotLayer.GetUpdate(ComPDFKitViewer.BaseObject.BaseAnnot@)">
+            <summary>
+            Used to update and synchronize external cache data object information
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Layer.AnnotLayer.GetSelectedAnnot(System.Int32@,System.Int32@)">
+            <summary>
+            Get the selected annotation
+            </summary>
+            <param name="PageIndex">
+            Page index
+            </param>
+            <param name="AnnotIndex">
+            Annotation index
+            </param>
+            <returns>
+            Annotation
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Layer.AnnotLayer.SetIsShowAnnot(System.Boolean)">
+            <summary>
+            Set whether to display all annotations
+            </summary>
+            <param name="isShowAnnot">
+            true is displayed
+            </param>
+        </member>
+        <member name="M:ComPDFKitViewer.Layer.AnnotLayer.GetIsShowAnnot(System.Boolean)">
+            <summary>
+            Set whether to display all annotations
+            </summary>
+            <param name="isShowAnnot">
+            true is displayed
+            </param>
+        </member>
+        <member name="M:ComPDFKitViewer.Layer.AnnotLayer.SetIsShowWidget(System.Boolean)">
+            <summary>
+            Set whether to display all Widget forms
+            </summary>
+            <param name="isShowWidget">
+            true is displayed
+            </param>
+        </member>
+        <member name="M:ComPDFKitViewer.Layer.AnnotLayer.GetIsShowWidget">
+            <summary>
+            Set whether to display all Widget forms
+            </summary>
+            <param name="isShowWidget">
+            true is displayed
+            </param>
+        </member>
+        <member name="M:ComPDFKitViewer.Layer.AnnotLayer.SetIsHideAnnotForType(System.Collections.Generic.List{ComPDFKit.PDFAnnotation.C_ANNOTATION_TYPE})">
+            <summary>
+            Hide a type of annotation
+            </summary>
+            <param name="hideType">
+            The type of annotation that needs to be hidden
+            </param>
+        </member>
+        <member name="T:ComPDFKitViewer.Layer.LayerType">
+            <summary>
+            Layer Type
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.Layer.LayerType.kUnknown">
+            <summary>
+            Unknown
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.Layer.LayerType.kAnnot">
+            <summary>
+            Annot
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.Layer.LayerType.kCustomize">
+            <summary>
+            Customize
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.Layer.LayerType.kBackground">
+            <summary>
+            Background
+            </summary>
+        </member>
+        <member name="T:ComPDFKitViewer.Layer.BaseLayer">
+            <summary>
+            Base Layer
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.Layer.BaseLayer.CurrentType">
+            <summary>
+            Current Layer Type
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Layer.BaseLayer.#ctor">
+            <summary>
+            Base Layer
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Layer.BaseLayer.Arrange">
+            <summary>
+            ReArrange Children
+            </summary>
+        </member>
+        <member name="T:ComPDFKitViewer.BackgroundLayer">
+            <summary>
+            Background Layer
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.BackgroundLayer.#ctor">
+            <summary>
+            Background Layer
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.BackgroundLayer.Draw(System.Double,System.Double)">
+            <summary>
+            Draw
+            </summary>
+            <param name="ActualHeight">
+            actual height
+            </param>
+            <param name="ActualWidth">
+            actual width
+            </param>
+        </member>
+        <member name="M:ComPDFKitViewer.BackgroundLayer.SetRenderBackground(System.Windows.Media.SolidColorBrush)">
+            <summary>
+            Set Render Background
+            </summary>
+            <param name="brush">
+            brush
+            </param>
+        </member>
+        <member name="M:ComPDFKitViewer.BackgroundLayer.ReDrawBackgroundForBuffer(System.Double,System.Double,ComPDFKit.PDFDocument.CPDFDocument,System.Collections.Generic.Dictionary{System.Int32,System.Windows.Rect},System.Windows.Rect,System.Double,ComPDFKitViewer.DrawMode,System.UInt32,System.Boolean,System.Boolean)">
+            <summary>
+            ReDraw Background For Buffer
+            </summary>
+            <param name="ActualHeight">
+            actual height
+            </param>
+            <param name="ActualWidth">
+            actual width
+            </param>
+            <param name="document">
+            pdf document
+            </param>
+            <param name="renderData">
+            render data
+            </param>
+            <param name="PaintRect">
+            paint rect
+            </param>
+            <param name="currentZoom">
+            current zoom
+            </param>
+            <param name="drawModes">
+            draw mode
+            </param>
+            <param name="backgroundForPDF">
+            background for pdf
+            </param>
+            <param name="renderAnnot">
+            render annot
+            </param>
+            <param name="renderForm">
+            render form
+            </param>
+        </member>
+        <member name="T:ComPDFKitViewer.BaseObject.BaseAnnot">
+            <summary>
+            Base class object for all annotations
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.BaseObject.BaseAnnot.CurrentType">
+            <summary>
+            Annotation type
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.BaseObject.BaseAnnot.SetAnnotPoint(System.Windows.Point)">
+            <summary>
+            offset the annotation based on the existing
+            </summary>
+            <param name="point">
+            X/Y direction offset value
+            </param>
+        </member>
+        <member name="M:ComPDFKitViewer.BaseObject.BaseAnnot.GetAnnotData">
+            <summary>
+            get the annotation related data
+            </summary>
+            <returns>
+            data related to the annotation
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.BaseObject.BaseAnnot.SetAnnotIndex(System.Int32)">
+            <summary>
+            set the index of the current annotation when rendering
+            </summary>
+            <param name="index">
+            annotation index
+            </param>
+        </member>
+        <member name="M:ComPDFKitViewer.BaseObject.BaseAnnot.GetAnnotIndex">
+            <summary>
+            get the index of the current annotation when rendering
+            </summary>
+            <returns>
+            annotation index
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.BaseObject.BaseAnnot.RemoveClean(System.Boolean)">
+             <summary>
+            clean method when the annotation object is released
+             </summary>
+        </member>
+        <member name="T:ComPDFKitViewer.BaseObject.BaseDraw">
+            <summary>
+            Base drawing object
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.BaseObject.BaseDraw.test">
+            <summary>
+            Constructor
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.BaseObject.BaseDraw.#ctor">
+            <summary>
+            Constructor
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.BaseObject.BaseDraw.SetResIndex(System.Int32@)">
+            <summary>
+            Set resource index
+            </summary>
+            <param name="index">
+            Resource index
+            </param>
+        </member>
+        <member name="M:ComPDFKitViewer.BaseObject.BaseDraw.GetResTag">
+            <summary>
+            Get resource index
+            </summary>
+            <returns>
+            Resource index
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.BaseObject.BaseDraw.Open">
+            <summary>
+            Open drawing context
+            </summary>
+            <returns>
+            Drawing context
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.BaseObject.BaseDraw.Present">
+            <summary>
+            Present drawing context
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.BaseObject.BaseDraw.Draw">
+            <summary>
+            Draw
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.BaseObject.BaseDraw.CleanDraw">
+            <summary>
+            Clean draw
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.BaseObject.BaseView.SetBackgroundBrush(System.Windows.Media.SolidColorBrush)">
+            <summary>
+            Set background brush
+            </summary>
+            <param name="brush">
+            The background brush
+            </param>
+        </member>
+        <member name="M:ComPDFKitViewer.BaseObject.BaseView.Draw(System.Double,System.Double)">
+            <summary>
+            Draw the view
+            </summary>
+            <param name="ActualHeight">
+            The actual height of the view
+            </param>
+            <param name="ActualWidth">
+            The actual width of the view
+            </param>
+        </member>
+        <member name="M:ComPDFKitViewer.BaseObject.BaseView.ReDrawBackgroundForBuffer(System.Double,System.Double,ComPDFKit.PDFDocument.CPDFDocument,System.Collections.Generic.Dictionary{System.Int32,System.Windows.Rect},System.Windows.Rect,System.Double,ComPDFKitViewer.DrawMode,System.UInt32,System.Boolean,System.Boolean)">
+             <summary>
+             Redraw the view
+             </summary>
+             <param name="ActualHeight">
+            Actual height of the view
+             </param>
+             <param name="ActualWidth">
+             Actual width of the view
+             </param>
+             <param name="document">
+             Document to render
+             </param>
+             <param name="renderData">
+             Render data
+             </param>
+             <param name="PaintRect">
+             The rectangle to paint
+             </param>
+             <param name="currentZoom">
+             The current zoom level
+             </param>
+             <param name="drawModes">
+             The draw mode
+             </param>
+             <param name="backgroundForPDF">
+             Background for PDF
+             </param>
+             <param name="renderAnnot">
+             Render annotation
+             </param>
+             <param name="renderForm">
+             Render form
+             </param>
+        </member>
+        <member name="M:ComPDFKitViewer.BaseObject.BaseView.GetBackgroundImage(System.Double,System.Double)">
+            <summary>
+            cache the current render content
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.BaseObject.BaseView.GetPDFBackgroundImage(ComPDFKit.PDFDocument.CPDFDocument,System.Int32,System.Windows.Rect,System.Double,System.Windows.Rect,ComPDFKitViewer.DrawMode,System.UInt32,System.Boolean,System.Boolean,System.Collections.Generic.Dictionary{System.Int32,ComPDFKitViewer.BaseObject.RenderedPageData})">
+            <summary>
+            refresh the cache data
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.BaseObject.BaseView.RenderLastRenderImage">
+            <summary>
+            draw the cache data
+            </summary>
+        </member>
+        <member name="T:ComPDFKitViewer.Widget.BaseWidget">
+            <summary>
+            Base Widget
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.Widget.BaseWidget.formType">
+            <summary>
+            Form Type
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Widget.BaseWidget.GetFormType">
+            <summary>
+            Get Form Type
+            </summary>
+            <returns>
+            form type
+            </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Widget.BaseWidget.Draw">
+            <summary>
+            Draw
+            </summary>
+        </member>
+        <member name="M:ComPDFKit.Viewer.Annot.CustomMousePopup.SetMaxMouseWidth(System.Int32)">
+            <summary>
+            Set the maximum width of the mouse
+            </summary>
+            <param name="maxWidth"> 
+            The maximum width of the mouse
+            </param>
+        </member>
+        <member name="T:ComPDFKit.Viewer.Annot.LineMeasureAnnot">
+            <summary>
+            Line measure annotation
+            </summary>
+        </member>
+        <member name="M:ComPDFKit.Viewer.Annot.LineMeasureAnnot.#ctor">
+            <summary>
+            Constructor
+            </summary>
+        </member>
+        <member name="M:ComPDFKit.Viewer.Annot.LineMeasureAnnot.Draw">
+            <summary>
+            Draw line measure annotation
+            </summary>
+        </member>
+        <member name="T:ComPDFKit.Viewer.Annot.MovieAnnot">
+            <summary>
+            Movie annotation
+            </summary>
+        </member>
+        <member name="M:ComPDFKit.Viewer.Annot.MovieAnnot.#ctor">
+            <summary>
+            Constructor
+            </summary>
+        </member>
+        <member name="M:ComPDFKit.Viewer.Annot.MovieAnnot.Draw">
+            <summary>
+            Draw movie annotation
+            </summary>
+        </member>
+        <member name="M:ComPDFKit.Viewer.Annot.MovieAnnot.Play">
+            <summary>
+            play movie annotation
+            </summary>
+        </member>
+        <member name="T:ComPDFKit.Viewer.Annot.PolygonMeasureAnnot">
+            <summary>
+            Polygon measure annotation
+            </summary>
+        </member>
+        <member name="M:ComPDFKit.Viewer.Annot.PolygonMeasureAnnot.#ctor">
+            <summary>
+            Constructor
+            </summary>
+        </member>
+        <member name="M:ComPDFKit.Viewer.Annot.PolygonMeasureAnnot.Draw">
+            <summary>
+            Draw polygon measure annotation
+            </summary>
+        </member>
+        <member name="T:ComPDFKit.Viewer.Annot.PolyLineMeasureAnnot">
+            <summary>
+            PolyLine measure annotation
+            </summary>
+        </member>
+        <member name="M:ComPDFKit.Viewer.Annot.PolyLineMeasureAnnot.#ctor">
+            <summary>
+            Constructor
+            </summary>
+        </member>
+        <member name="M:ComPDFKit.Viewer.Annot.PolyLineMeasureAnnot.Draw">
+            <summary>
+            Draw polyline measure annotation
+            </summary>
+        </member>
+        <member name="M:ComPDFKit.Viewer.Annot.SoundAnnot.Draw">
+            <summary>
+            Draw sound annotation
+            </summary>
+        </member>
+        <member name="T:ComPDFKit.Viewer.Annot.StickyPopupExt">
+            <summary>
+            Sticky popup extension
+            </summary>
+        </member>
+        <member name="P:ComPDFKit.Viewer.Annot.StickyPopupExt.Left">
+            <summary>
+            Left position
+            </summary>
+        </member>
+        <member name="P:ComPDFKit.Viewer.Annot.StickyPopupExt.Top">
+            <summary>
+            Top position
+            </summary>
+        </member>
+        <member name="P:ComPDFKit.Viewer.Annot.StickyPopupExt.ContainerElement">
+            <summary>
+            Container element
+            </summary>
+        </member>
+        <member name="P:ComPDFKit.Viewer.Annot.StickyPopupExt.PageIndex">
+            <summary>
+            Page index
+            </summary>
+        </member>
+        <member name="P:ComPDFKit.Viewer.Annot.StickyPopupExt.AnnotIndex">
+            <summary>
+            Annotation index
+            </summary>
+        </member>
+        <member name="P:ComPDFKit.Viewer.Annot.StickyPopupExt.IsReadOnly">
+            <summary>
+            Is read only
+            </summary>
+        </member>
+        <member name="P:ComPDFKit.Viewer.Annot.StickyPopupExt.StickyNote">
+            <summary>
+            Sticky note
+            </summary>
+        </member>
+        <member name="P:ComPDFKit.Viewer.Annot.StickyPopupExt.Author">
+            <summary>
+            Author
+            </summary>
+        </member>
+        <member name="P:ComPDFKit.Viewer.Annot.StickyPopupExt.DateText">
+            <summary>
+            Date text
+            </summary>
+        </member>
+        <member name="P:ComPDFKit.Viewer.Annot.StickyPopupExt.StickyColor">
+            <summary>
+            Sticky color
+            </summary>
+        </member>
+        <member name="T:ComPDFKit.Viewer.Annot.StickyPopupExt.StickyPopupObject">
+            <summary>
+            Sticky popup object
+            </summary>
+        </member>
+        <member name="P:ComPDFKit.Viewer.Annot.StickyPopupExt.StickyPopupObject.stickyPopupExt">
+            <summary>
+            Sticky popup extension
+            </summary>
+        </member>
+        <member name="P:ComPDFKit.Viewer.Annot.StickyPopupExt.StickyPopupObject.IsMove">
+            <summary>
+            Is move
+            </summary>
+        </member>
+        <member name="F:ComPDFKit.Viewer.Annot.StickyPopupExt.Closed">
+            <summary>
+            Closed event
+            </summary>
+        </member>
+        <member name="F:ComPDFKit.Viewer.Annot.StickyPopupExt.PlaceChange">
+            <summary>
+            Place change event
+            </summary>
+        </member>
+        <member name="M:ComPDFKit.Viewer.Annot.StickyPopupExt.#ctor">
+            <summary>
+            Constructor
+            </summary>
+        </member>
+        <member name="M:ComPDFKit.Viewer.Annot.StickyPopupExt.GetText">
+            <summary>
+            Get text
+            </summary>
+            <returns> 
+            The text
+            </returns>
+        </member>
+        <member name="M:ComPDFKit.Viewer.Annot.StickyPopupExt.Close">
+            <summary>
+            Close
+            </summary>
+        </member>
+        <member name="M:ComPDFKit.Viewer.Annot.StickyPopupExt.SetReadOnly(System.Boolean)">
+            <summary>
+            Set read only
+            </summary>
+            <param name="readOnly"></param>
+        </member>
+        <member name="M:ComPDFKit.Viewer.Annot.StickyPopupExt.SetStickyNote(System.String)">
+            <summary>
+            Set sticky note
+            </summary>
+            <param name="note"></param>
+        </member>
+        <member name="M:ComPDFKit.Viewer.Annot.StickyPopupExt.SetAuthor(System.String)">
+            <summary>
+            Set author
+            </summary>
+            <param name="author">
+            The author
+            </param>
+        </member>
+        <member name="M:ComPDFKit.Viewer.Annot.StickyPopupExt.SetDateText(System.String)">
+            <summary>
+            Set date text
+            </summary>
+            <param name="dateText">
+            The date text
+            </param>
+        </member>
+        <member name="M:ComPDFKit.Viewer.Annot.StickyPopupExt.SetStickyColor(System.Windows.Media.Color)">
+            <summary>
+            Set sticky color
+            </summary>
+            <param name="newColor"></param>
+        </member>
+        <member name="M:ComPDFKit.Viewer.Annot.StickyPopupExt.RemoveFromStickyList">
+            <summary>
+            Add to sticky list
+            </summary>
+        </member>
+        <member name="M:ComPDFKit.Viewer.Annot.StickyPopupExt.RemoveFromLayer">
+            <summary>
+            Remove from layer
+            </summary>
+        </member>
+        <member name="M:ComPDFKit.Viewer.Annot.StickyPopupExt.RefreshPosition">
+            <summary>
+            Refresh position
+            </summary>
+        </member>
+        <member name="F:ComPDFKit.Viewer.Annot.StickyPopupExt.ConnetPoint">
+            <summary>
+            Connect point
+            </summary>
+        </member>
+        <member name="M:ComPDFKit.Viewer.Annot.StickyPopupExt.SetConnetPoint(System.Windows.Point)">
+            <summary>
+            Set connect point
+            </summary>
+            <param name="a"></param>
+        </member>
+        <member name="T:ComPDFKit.Viewer.Annot.StickyPopupControl">
+            <summary>
+            StickyPopupControl
+            </summary>
+        </member>
+        <member name="M:ComPDFKit.Viewer.Annot.StickyPopupControl.InitializeComponent">
+            <summary>
+            InitializeComponent
+            </summary>
+        </member>
+        <member name="T:ComPDFKit.Viewer.Helper.DataConversionForWPF">
+            <summary>
+            Data conversion for WPF
+            </summary>
+        </member>
+        <member name="M:ComPDFKit.Viewer.Helper.DataConversionForWPF.RectConversionForCRect(System.Windows.Rect)">
+            <summary>
+            Convert Rect to CRect
+            </summary>
+            <param name="rect">
+             Rect
+            </param>
+            <returns>
+            CRect
+            </returns>
+        </member>
+        <member name="M:ComPDFKit.Viewer.Helper.DataConversionForWPF.CRectConversionForRect(ComPDFKit.Import.CRect)">
+            <summary>
+            Convert CRect to Rect
+            </summary>
+            <param name="rect">
+            CRect
+            </param>
+            <returns>
+            Rect
+            </returns>
+        </member>
+        <member name="M:ComPDFKit.Viewer.Helper.DataConversionForWPF.SizeConversionForCSize(System.Windows.Size)">
+            <summary>
+            Convert Size to CSize
+            </summary>
+            <param name="size">
+            Size
+            </param>
+            <returns>
+            CSize
+            </returns>
+        </member>
+        <member name="M:ComPDFKit.Viewer.Helper.DataConversionForWPF.CSizeConversionForSize(ComPDFKit.Import.CSize)">
+            <summary>
+            Convert CSize to Size
+            </summary>
+            <param name="size">
+            CSize
+            </param>
+            <returns>
+            Size
+            </returns>
+        </member>
+        <member name="M:ComPDFKit.Viewer.Helper.DataConversionForWPF.PointConversionForCPoint(System.Windows.Point)">
+            <summary>
+            Convert Point to CPoint
+            </summary>
+            <param name="point">
+            Point
+            </param>
+            <returns>
+            CPoint
+            </returns>
+        </member>
+        <member name="M:ComPDFKit.Viewer.Helper.DataConversionForWPF.CPointConversionForPoint(ComPDFKit.Import.CPoint)">
+            <summary>
+            Convert CPoint to Point
+            </summary>
+            <param name="point">
+            CPoint
+            </param>
+            <returns>
+            Point
+            </returns>
+        </member>
+        <member name="T:ComPDFKit.Viewer.Layer.CustomizeLayer">
+            <summary>
+            Customize Layer
+            </summary>
+        </member>
+        <member name="M:ComPDFKit.Viewer.Layer.CustomizeLayer.#ctor">
+            <summary>
+            Customize Layer
+            </summary>
+        </member>
+        <member name="T:XamlGeneratedNamespace.GeneratedInternalTypeHelper">
+            <summary>
+            GeneratedInternalTypeHelper
+            </summary>
+        </member>
+        <member name="M:XamlGeneratedNamespace.GeneratedInternalTypeHelper.CreateInstance(System.Type,System.Globalization.CultureInfo)">
+            <summary>
+            CreateInstance
+            </summary>
+        </member>
+        <member name="M:XamlGeneratedNamespace.GeneratedInternalTypeHelper.GetPropertyValue(System.Reflection.PropertyInfo,System.Object,System.Globalization.CultureInfo)">
+            <summary>
+            GetPropertyValue
+            </summary>
+        </member>
+        <member name="M:XamlGeneratedNamespace.GeneratedInternalTypeHelper.SetPropertyValue(System.Reflection.PropertyInfo,System.Object,System.Object,System.Globalization.CultureInfo)">
+            <summary>
+            SetPropertyValue
+            </summary>
+        </member>
+        <member name="M:XamlGeneratedNamespace.GeneratedInternalTypeHelper.CreateDelegate(System.Type,System.Object,System.String)">
+            <summary>
+            CreateDelegate
+            </summary>
+        </member>
+        <member name="M:XamlGeneratedNamespace.GeneratedInternalTypeHelper.AddEventHandler(System.Reflection.EventInfo,System.Object,System.Delegate)">
+            <summary>
+            AddEventHandler
+            </summary>
+        </member>
+    </members>
+</doc>

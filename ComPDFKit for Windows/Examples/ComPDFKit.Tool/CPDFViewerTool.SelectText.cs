@@ -1,4 +1,6 @@
-﻿using ComPDFKit.Tool.DrawTool;
+﻿using ComPDFKit.PDFDocument;
+using ComPDFKit.Tool.DrawTool;
+using ComPDFKitViewer;
 using ComPDFKitViewer.Layer;
 using System.Collections.Generic;
 using System.Linq;
@@ -21,30 +23,32 @@ namespace ComPDFKit.Tool
 
         public bool IsText()
         {
+            RenderFrame frame = PDFViewer.CurrentRenderFrame;
+            CPDFDocument doc = PDFViewer.GetDocument();
+            if (frame == null || doc == null)
+                return false;
             PDFViewer.GetMousePointToPage(out int pageindex, out Point pagepoint);
-            return PDFHelp.IsTextAtPos(PDFViewer.GetDocument(), pageindex, new Point(DpiHelper.StandardNumToPDFNum(pagepoint.X / PDFViewer.CurrentRenderFrame.ZoomFactor), DpiHelper.StandardNumToPDFNum(pagepoint.Y / PDFViewer.CurrentRenderFrame.ZoomFactor)));
+            return PDFHelp.IsTextAtPos(doc, pageindex, new Point(DpiHelper.StandardNumToPDFNum(pagepoint.X / frame.ZoomFactor), DpiHelper.StandardNumToPDFNum(pagepoint.Y / frame.ZoomFactor)));
         }
 
         public void DrawStartSelectText()
         {
-            if (PDFViewer.CurrentRenderFrame == null)
-            {
+            RenderFrame frame = PDFViewer.CurrentRenderFrame;
+            if (frame == null)
                 return;
-            }
             BaseLayer baseLayer = PDFViewer.GetViewForTag(selectTextTag);
             PDFViewer.GetMousePointToPage(out int pageindex, out Point pagepoint);
-            (baseLayer as SelectText).StartDraw(new Point(DpiHelper.StandardNumToPDFNum(pagepoint.X / PDFViewer.CurrentRenderFrame.ZoomFactor), DpiHelper.StandardNumToPDFNum(pagepoint.Y / PDFViewer.CurrentRenderFrame.ZoomFactor)), pageindex);
+            (baseLayer as SelectText).StartDraw(new Point(DpiHelper.StandardNumToPDFNum(pagepoint.X / frame.ZoomFactor), DpiHelper.StandardNumToPDFNum(pagepoint.Y / frame.ZoomFactor)), pageindex);
         }
 
         public void DrawMoveSelectText(bool DoubleClick)
         {
-            if (PDFViewer.CurrentRenderFrame == null)
-            {
+            RenderFrame frame = PDFViewer.CurrentRenderFrame;
+            if (frame == null)
                 return;
-            }
             BaseLayer baseLayer = PDFViewer.GetViewForTag(selectTextTag);
             PDFViewer.GetMousePointToPage(out int pageindex, out Point pagepoint);
-            (baseLayer as SelectText).MoveDraw(new Point(DpiHelper.StandardNumToPDFNum(pagepoint.X / PDFViewer.CurrentRenderFrame.ZoomFactor), DpiHelper.StandardNumToPDFNum(pagepoint.Y / PDFViewer.CurrentRenderFrame.ZoomFactor)), pageindex, PDFViewer, new Point(10, 10), DoubleClick);
+            (baseLayer as SelectText).MoveDraw(new Point(DpiHelper.StandardNumToPDFNum(pagepoint.X / frame.ZoomFactor), DpiHelper.StandardNumToPDFNum(pagepoint.Y / frame.ZoomFactor)), pageindex, PDFViewer, new Point(10, 10), DoubleClick);
         }
 
         public void DrawEndSelectText()

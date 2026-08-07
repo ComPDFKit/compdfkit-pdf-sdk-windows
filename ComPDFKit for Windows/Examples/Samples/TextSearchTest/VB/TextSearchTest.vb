@@ -43,7 +43,8 @@ Module TextSearchTest
         If searcher.FindStart(textPage, searchKeywords, options, 0) Then
             Dim textRect As New CRect()
             Dim textContent As String = ""
-            While searcher.FindNext(page, textPage, textRect, textContent, findIndex)
+            Dim pointList As New List(Of CPoint)()
+            While searcher.FindNext(page, textPage, textRect, textContent, findIndex, pointList)
                 strings.Add(textContent)
                 rects.Add(New Rect(textRect.left, textRect.top, textRect.width(), textRect.height()))
             End While

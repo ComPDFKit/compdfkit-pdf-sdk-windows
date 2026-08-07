@@ -15,6 +15,7 @@ namespace ComPDFKit.Tool
         public string FontName { get; set; } = string.Empty;
         public bool IsItalic { get; set; }
         public bool IsBold { get; set; }
+        public CReadingOrderType ReadingOrder { get; set; }
 
         public override bool CopyTo(PDFEditParam transfer)
         {
@@ -30,6 +31,7 @@ namespace ComPDFKit.Tool
             texteditTransfer.FontName = FontName;
             texteditTransfer.IsItalic = IsItalic;
             texteditTransfer.IsBold = IsBold;
+            texteditTransfer.ReadingOrder = ReadingOrder;
             return true;
         }
     }

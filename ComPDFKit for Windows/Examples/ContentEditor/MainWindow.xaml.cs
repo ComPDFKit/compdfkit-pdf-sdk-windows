@@ -89,7 +89,6 @@ namespace ContentEditorViewControl
             get { return Assembly.GetExecutingAssembly().GetName().Name + " " + string.Join(".", Assembly.GetExecutingAssembly().GetName().Version.ToString().Split('.').Take(3)); }
         }
         #endregion
-
         public MainWindow()
         {
             InitializeComponent();
@@ -386,8 +385,7 @@ namespace ContentEditorViewControl
             if (viewControl != null && viewControl.PDFViewTool != null )
             {
                 CPDFViewer pdfViewer = viewControl.PDFViewTool.GetCPDFViewer();
-                CPDFDocument pdfDoc= pdfViewer?.GetDocument();
-                if (pdfDoc == null)
+                if (pdfViewer?.GetDocument() == null)
                 {
                     return;
                 }
@@ -399,7 +397,7 @@ namespace ContentEditorViewControl
 
                 if (saveDialog.ShowDialog() == true)
                 {
-                    pdfDoc.WriteToFilePath(saveDialog.FileName);
+                    pdfViewer.SaveDocumentToFilePath(saveDialog.FileName);
                 }
             }
         }
@@ -418,8 +416,7 @@ namespace ContentEditorViewControl
                 }
                 try
                 {
-                    CPDFDocument pdfDoc = pdfViewer.GetDocument();
-                    if (pdfDoc.WriteToLoadedPath())
+                    if (pdfViewer.SaveDocumentToLoadedPath())
                     {
                         return;
                     }
@@ -431,7 +428,7 @@ namespace ContentEditorViewControl
 
                     if (saveDialog.ShowDialog() == true)
                     {
-                        pdfDoc.WriteToFilePath(saveDialog.FileName);
+                        pdfViewer.SaveDocumentToFilePath(saveDialog.FileName);
                     }
                 }
                 catch (Exception ex)

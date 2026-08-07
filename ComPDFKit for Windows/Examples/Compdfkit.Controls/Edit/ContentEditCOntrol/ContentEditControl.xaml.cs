@@ -527,6 +527,7 @@ namespace ComPDFKit.Controls.PDFControl
                     textEditParam.FontColor = new byte[] { 0, 0, 0 };
                     textEditParam.EditIndex = -1;
                     textEditParam.TextAlign = TextAlignType.AlignLeft;
+                    textEditParam.ReadingOrder = CReadingOrderType.LeftToRight;
                     textEditParam.Transparency = 255;
                     pdfContentEditControl.SetPDFTextEditData(new List<TextEditParam> { textEditParam });
                     DefaultSettingParam defaultSettingParam = PdfViewControl.PDFViewTool.GetDefaultSettingParam();

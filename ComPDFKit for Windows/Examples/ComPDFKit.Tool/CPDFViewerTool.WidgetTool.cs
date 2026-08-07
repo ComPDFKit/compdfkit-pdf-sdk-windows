@@ -12,6 +12,7 @@ using ComPDFKitViewer.Layer;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -42,8 +43,28 @@ namespace ComPDFKit.Tool
         public event EventHandler<CPDFAnnotation> WidgetCreatedHandler;
 
         private CustomizeLayer formPopLayer=null;
+        private BaseWidget editingWidget;
         // Inner default pop-up control
         private bool isInternalPopup;
+
+        private void SetEditingWidgetVisual(BaseWidget widget)
+        {
+            if (ReferenceEquals(editingWidget, widget))
+            {
+                return;
+            }
+
+            if (editingWidget != null)
+            {
+                editingWidget.Opacity = 1;
+            }
+
+            editingWidget = widget;
+            if (editingWidget != null)
+            {
+                editingWidget.Opacity = 0;
+            }
+        }
 
         public bool IsAnnotReadOnly(BaseAnnot checkAnnot)
         {
@@ -111,6 +132,10 @@ namespace ComPDFKit.Tool
                 formPopLayer.Children.Add(customui);
                 formPopLayer.Arrange();
                 PDFViewer.InsertView(selectedRectViewIndex, formPopLayer);
+                if (customui is TextBox && hitForm.GetFormType() == C_WIDGET_TYPE.WIDGET_TEXTFIELD)
+                {
+                    SetEditingWidgetVisual(hitForm);
+                }
             }
             return false;
         }
@@ -120,6 +145,7 @@ namespace ComPDFKit.Tool
         /// </summary>
         public void HideWidgetHitPop()
         {
+            SetEditingWidgetVisual(null);
             PDFViewer?.RemoveView(formPopLayer);
         }
 
@@ -163,6 +189,58 @@ namespace ComPDFKit.Tool
             formui.RenderTransform = rotateTrans;
         }
 
+        private void UpdateAutoTextFieldFontSize(TextBox textBox, bool isMultiLine)
+        {
+            if (textBox == null)
+            {
+                return;
+            }
+
+            double availableWidth = textBox.Width - textBox.BorderThickness.Left - textBox.BorderThickness.Right -
+                                    textBox.Padding.Left - textBox.Padding.Right - 2;
+            double availableHeight = textBox.Height - textBox.BorderThickness.Top - textBox.BorderThickness.Bottom -
+                                     textBox.Padding.Top - textBox.Padding.Bottom - 2;
+            if (availableWidth <= 0 || availableHeight <= 0)
+            {
+                return;
+            }
+
+            string measureText = string.IsNullOrEmpty(textBox.Text) ? "Ag" : textBox.Text;
+            Typeface typeface = new Typeface(textBox.FontFamily, textBox.FontStyle, textBox.FontWeight, textBox.FontStretch);
+            double minFontSize = 1;
+            double maxFontSize = Math.Max(minFontSize, availableHeight * 0.8);
+
+            for (int i = 0; i < 12; i++)
+            {
+                double fontSize = (minFontSize + maxFontSize) / 2;
+                FormattedText formattedText = new FormattedText(
+                    measureText,
+                    CultureInfo.CurrentCulture,
+                    FlowDirection.LeftToRight,
+                    typeface,
+                    fontSize,
+                    Brushes.Black);
+
+                if (isMultiLine)
+                {
+                    formattedText.MaxTextWidth = availableWidth;
+                }
+
+                bool canFit = formattedText.WidthIncludingTrailingWhitespace <= availableWidth &&
+                              formattedText.Height <= availableHeight;
+                if (canFit)
+                {
+                    minFontSize = fontSize;
+                }
+                else
+                {
+                    maxFontSize = fontSize;
+                }
+            }
+
+            textBox.FontSize = minFontSize;
+        }
+
         protected UIElement BuildPopTextUI(BaseWidget textForm)
         {
             try
@@ -175,35 +253,35 @@ namespace ComPDFKit.Tool
                     {
                        return null;
                     }
+                    bool isMultiLine = textWidget.IsMultiLine;
 
                     TextBox textui = new TextBox();
                     CTextAttribute textAttribute = textWidget.GetTextAttribute();
                     byte transparency = textWidget.GetTransparency();
-                    textui.FontSize = textAttribute.FontSize* annotData.CurrentZoom/72D*96D;
+                    if (textAttribute.FontSize > 0)
+                    {
+                        textui.FontSize = textAttribute.FontSize * annotData.CurrentZoom / 72D * 96D;
+                    }
                     Color textColor = Color.FromArgb(
                         transparency,
                         textAttribute.FontColor[0],
                         textAttribute.FontColor[1],
                         textAttribute.FontColor[2]);
 
-                    Color borderColor = Colors.Transparent;
-                    Color backgroundColor = Colors.White;
+                    Color backgroundColor = Colors.Transparent;
                     byte[] colorArray = new byte[3];
-                    if (textWidget.GetWidgetBorderRGBColor(ref colorArray))
-                    {
-                        borderColor = Color.FromRgb(colorArray[0], colorArray[1], colorArray[2]);
-                    }
-
                     if (textWidget.GetWidgetBgRGBColor(ref colorArray))
                     {
-                        backgroundColor = Color.FromRgb(colorArray[0], colorArray[1], colorArray[2]);
+                        backgroundColor = Color.FromArgb(transparency, colorArray[0], colorArray[1], colorArray[2]);
                     }
 
                     textui.Foreground = new SolidColorBrush(textColor);
-                    textui.BorderBrush = new SolidColorBrush(borderColor);
                     textui.Background = new SolidColorBrush(backgroundColor);
+                    textui.FocusVisualStyle = null;
 
-                    textui.BorderThickness = new Thickness(textWidget.GetBorderWidth()*annotData.CurrentZoom);
+                    double borderWidth = textWidget.GetBorderWidth() * annotData.CurrentZoom;
+                    textui.BorderThickness = new Thickness(0);
+                    textui.Padding = new Thickness(borderWidth);
                     textui.Text = textWidget.Text;
 
                     textui.FontFamily = new FontFamily(GetFontName(textAttribute.FontName));
@@ -211,7 +289,7 @@ namespace ComPDFKit.Tool
                     textui.FontStyle = IsItalic(textAttribute.FontName) ? FontStyles.Italic : FontStyles.Normal;
 
 
-                    if (textWidget.IsMultiLine)
+                    if (isMultiLine)
                     {
                         textui.AcceptsReturn = true;
                         textui.TextWrapping = TextWrapping.Wrap;
@@ -237,6 +315,14 @@ namespace ComPDFKit.Tool
                     }
 
                     SetFormRotateTransform(textui, annotData);
+                    if (textAttribute.FontSize <= 0)
+                    {
+                        UpdateAutoTextFieldFontSize(textui, isMultiLine);
+                        textui.TextChanged += (object sender, TextChangedEventArgs e) =>
+                        {
+                            UpdateAutoTextFieldFontSize(textui, isMultiLine);
+                        };
+                    }
                     textui.Loaded += (object sender, RoutedEventArgs e) =>
                     {
                         textui.Focus();
@@ -270,6 +356,11 @@ namespace ComPDFKit.Tool
                                 viewer?.UndoManager.AddHistory(textHistory);
                             }
                         }
+                        if (ReferenceEquals(editingWidget, currentForm))
+                        {
+                            SetEditingWidgetVisual(null);
+                        }
+                        formPopLayer?.Children.Remove(textui);
                     };
 
                     return textui;
@@ -546,8 +637,16 @@ namespace ComPDFKit.Tool
                     return;
                 }
                 CTextAttribute textAttribute = textWidget.GetTextAttribute();
-                textui.FontSize = textAttribute.FontSize * annotData.CurrentZoom;
+                if (textAttribute.FontSize > 0)
+                {
+                    textui.FontSize = textAttribute.FontSize * annotData.CurrentZoom;
+                }
                 SetFormRotateTransform(textui, annotData);
+                if (textAttribute.FontSize <= 0)
+                {
+                    UpdateAutoTextFieldFontSize(textui, textWidget.IsMultiLine);
+                }
+                SetEditingWidgetVisual(hitform);
                 textui.SetValue(PopupAttachDataProperty, hitform);
                 formPopLayer?.Arrange();
             }

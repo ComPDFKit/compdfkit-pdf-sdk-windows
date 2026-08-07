@@ -284,7 +284,6 @@ namespace ComPDFKit.Tool
             viewerTool.ClearDrawWidget();
             viewerTool.CleanEditView();
             viewerTool.CleanCustomizeTool();
-            viewerTool.GetCPDFViewer().SetCacheEditPage(false);
         }
 
         public void SetToolType(ToolType toolType)
@@ -613,10 +612,8 @@ namespace ComPDFKit.Tool
                     groupHistory.Histories.Add(pDFEditHistory);
                 }
             }
-            //Add end edit
-            cPDFEditPage.EndEdit();
             viewerTool.GetCPDFViewer().UndoManager.AddHistory(groupHistory);
-            viewerTool.GetCPDFViewer().UpdateRenderFrame();
+            viewerTool.GetCPDFViewer().UpdateRenderFrame(e.PageIndex);
         }
 
         private void ViewerTool_AnnotEditDataChanging(object sender, SelectedAnnotData e)
@@ -976,11 +973,10 @@ namespace ComPDFKit.Tool
                                         }
                                     }
 
-                                    viewerTool.PDFViewer.UpdateRenderFrame();
+                                    viewerTool.PDFViewer.UpdateRenderFrame(pageindex);
                                     PDFEditHistory editHistory = new PDFEditHistory();
                                     editHistory.EditPage = EditPage;
                                     editHistory.PageIndex = pageindex;
-                                    EditPage.EndEdit();
                                     viewerTool.PDFViewer.UndoManager.AddHistory(editHistory);
                                     e.IsCreate = true;
                                 }

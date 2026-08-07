@@ -592,7 +592,6 @@ namespace DigitalSignature
             {
                 if (pdfViewer != null && pdfViewer.GetCPDFViewer() != null && pdfViewer.GetCPDFViewer().GetDocument() != null)
                 {
-                    CPDFDocument pdfDoc = pdfViewer.GetCPDFViewer().GetDocument();
                     SaveFileDialog saveDialog = new SaveFileDialog();
                     saveDialog.Filter = "(*.pdf)|*.pdf";
                     saveDialog.DefaultExt = ".pdf";
@@ -600,7 +599,7 @@ namespace DigitalSignature
 
                     if (saveDialog.ShowDialog() == true)
                     {
-                        pdfDoc.WriteToFilePath(saveDialog.FileName);
+                        pdfViewer.GetCPDFViewer()?.SaveDocumentToFilePath(saveDialog.FileName);
                     }
                 }
             }
@@ -615,8 +614,8 @@ namespace DigitalSignature
             {
                 try
                 {
-                    CPDFDocument pdfDoc = pdfViewer.GetCPDFViewer().GetDocument();
-                    if (pdfDoc.WriteToLoadedPath())
+                    CPDFViewer viewer = pdfViewer.GetCPDFViewer();
+                    if (viewer?.SaveDocumentToLoadedPath() == true)
                     {
                         return;
                     }
@@ -628,7 +627,7 @@ namespace DigitalSignature
 
                     if (saveDialog.ShowDialog() == true)
                     {
-                        pdfDoc.WriteToFilePath(saveDialog.FileName);
+                        viewer?.SaveDocumentToFilePath(saveDialog.FileName);
                     }
                 }
                 catch (Exception ex)

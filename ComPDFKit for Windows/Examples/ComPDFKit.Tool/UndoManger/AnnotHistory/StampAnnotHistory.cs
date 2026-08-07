@@ -68,7 +68,7 @@ namespace ComPDFKit.Tool.UndoManger
             CPDFStampAnnotation stampAnnot;
             if (currentParam.StampType == C_STAMP_TYPE.IMAGE_STAMP && currentParam.CopyImageAnnot != null)
             {
-                stampAnnot = CPDFAnnotation.AddCopyAnnotToPage(PDFDoc, pdfPage, currentParam.CopyImageAnnot) as CPDFStampAnnotation;
+                stampAnnot = CPDFAnnotation.AddCopyAnnotToPage(pdfPage, currentParam.CopyImageAnnot) as CPDFStampAnnotation;
             }
             else
             {

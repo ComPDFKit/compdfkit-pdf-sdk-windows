@@ -57,6 +57,14 @@ namespace ComPDFKit.Controls.PDFControl
             }
         }
 
+        private bool SaveCurrentDocumentForSearch()
+        {
+            if (pdfView == null || pdfView.GetDocument() == null || pdfView.GetDocument().FilePath == string.Empty)
+                return false;
+
+            return pdfView.SaveDocumentToLoadedPath();
+        }
+
         public bool IsMatchWholeWord
         {
             set
@@ -284,10 +292,7 @@ namespace ComPDFKit.Controls.PDFControl
             {
                 if (ViewControl.PDFViewTool.IsDocumentModified)
                 {
-                    if (pdfView.GetDocument().FilePath != string.Empty)
-                    {
-                        pdfView.GetDocument().WriteToLoadedPath();
-                    }
+                    SaveCurrentDocumentForSearch();
                 }
 
                 keyWord = e;
@@ -355,9 +360,8 @@ namespace ComPDFKit.Controls.PDFControl
         {
             if (ViewControl.PDFViewTool.IsDocumentModified)
             {
-                if (pdfView.GetDocument().FilePath != string.Empty)
+                if (SaveCurrentDocumentForSearch())
                 {
-                    pdfView.GetDocument().WriteToLoadedPath();
                     ViewControl.PDFViewTool.IsDocumentModified = false;
                 } 
             } 
@@ -373,8 +377,8 @@ namespace ComPDFKit.Controls.PDFControl
         {
             if (ViewControl.PDFViewTool.IsDocumentModified)
             {
-                pdfView.GetDocument().WriteToLoadedPath();
-                ViewControl.PDFViewTool.IsDocumentModified = false;
+                if (SaveCurrentDocumentForSearch())
+                    ViewControl.PDFViewTool.IsDocumentModified = false;
             }
             SearchTog.IsChecked = false;
             SearchInput.InputGrid.RowDefinitions[1].Height = new GridLength(1, GridUnitType.Star);

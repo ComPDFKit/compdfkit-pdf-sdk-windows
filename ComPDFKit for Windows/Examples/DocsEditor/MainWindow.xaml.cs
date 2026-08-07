@@ -376,7 +376,6 @@ namespace DocsEditor
             {
                 if (pdfViewControl != null && pdfViewControl.PDFToolManager != null && pdfViewControl.PDFToolManager.GetDocument() != null)
                 {
-                    CPDFDocument pdfDoc = pdfViewControl.PDFToolManager.GetDocument();
                     SaveFileDialog saveDialog = new SaveFileDialog();
                     saveDialog.Filter = "(*.pdf)|*.pdf";
                     saveDialog.DefaultExt = ".pdf";
@@ -384,7 +383,7 @@ namespace DocsEditor
 
                     if (saveDialog.ShowDialog() == true)
                     {
-                        pdfDoc.WriteToFilePath(saveDialog.FileName);
+                        pdfViewControl.GetCPDFViewer()?.SaveDocumentToFilePath(saveDialog.FileName);
                     }
                 }
             }
@@ -397,8 +396,8 @@ namespace DocsEditor
         {
             if (pdfViewControl != null && pdfViewControl.PDFToolManager != null && pdfViewControl.PDFToolManager.GetDocument() != null)
             {
-                CPDFDocument pdfDoc = pdfViewControl.PDFToolManager.GetDocument();
-                if (pdfDoc.WriteToLoadedPath())
+                CPDFViewer viewer = pdfViewControl.GetCPDFViewer();
+                if (viewer?.SaveDocumentToLoadedPath() == true)
                 {
                     return;
                 }
@@ -410,7 +409,7 @@ namespace DocsEditor
 
                 if (saveDialog.ShowDialog() == true)
                 {
-                    pdfDoc.WriteToFilePath(saveDialog.FileName);
+                    viewer?.SaveDocumentToFilePath(saveDialog.FileName);
                 }
             }
         }

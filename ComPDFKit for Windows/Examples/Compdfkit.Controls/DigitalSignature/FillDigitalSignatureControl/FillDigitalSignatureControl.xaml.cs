@@ -698,7 +698,7 @@ namespace ComPDFKit.Controls.PDFControl
                 signatureWidget.UpdateApWithSignature(tempSignatureConfig);
             }
             
-            if (Document.WriteSignatureToFilePath(signatureWidget, filePath, SignaturePath, Password, location, reason, CPDFSignaturePermissions.CPDFSignaturePermissionsNone))
+            if (Document.WriteSignatureToFilePath(signatureWidget, filePath, SignaturePath, Password, location, reason))
             {
                 signatureCertificate.AddToTrustedCertificates();
                 AfterFillSignature?.Invoke(sender, filePath);

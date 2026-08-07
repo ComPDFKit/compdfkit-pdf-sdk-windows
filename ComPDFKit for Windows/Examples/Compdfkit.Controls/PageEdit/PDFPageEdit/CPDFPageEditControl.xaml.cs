@@ -590,14 +590,13 @@ namespace ComPDFKit.Controls.PDFControl
             if (isDragingEnter)
             {
                 CPDFDocument dragDoc = CPDFDocument.InitWithFilePath(dragingEnterPath);
-                CPDFDocument pdfDoc = GetPDFDocument();
                 CPDFViewer pdfViewer=GetPDFViewer();
                 if (dragingEnterPath.Substring(dragingEnterPath.LastIndexOf(".")).ToLower() == ".pdf")
                 {
-                    if (dragDoc != null && pdfDoc!=null)
+                    if (dragDoc != null && pdfViewer!=null)
                     {
                         int index = InsertIndex == -1 ? 0 : InsertIndex;
-                        pdfDoc.ImportPagesAtIndex(dragDoc, "1-" + dragDoc.PageCount, index);
+                        pdfViewer.ImportPagesAtIndex(dragDoc, "1-" + dragDoc.PageCount, index);
                         PopulateThumbnailList();
                         ItemsInViewHitTest();
 
@@ -1491,10 +1490,10 @@ namespace ComPDFKit.Controls.PDFControl
             bindPageList.Insert(targetindex, source as ListBoxItem);
             PageEditListBox.SelectedItems.Add(source);
 
-            CPDFDocument pdfDoc=GetPDFDocument();
-            if(pdfDoc != null)
+            CPDFViewer pdfViewer=GetPDFViewer();
+            if(pdfViewer != null)
             {
-                var result = pdfDoc.MovePage(sourceindex, targetindex);
+                var result = pdfViewer.MovePage(sourceindex, targetindex);
                 if (!result)
                 {
                     MidLane.Visibility = Visibility.Collapsed;
@@ -1502,7 +1501,6 @@ namespace ComPDFKit.Controls.PDFControl
                 }
             }
            
-            CPDFViewer pdfViewer=GetPDFViewer();
             if(pdfViewer!=null)
             {
                 pdfViewer.UpdateVirtualNodes();
@@ -1546,16 +1544,17 @@ namespace ComPDFKit.Controls.PDFControl
         {
             var data = e as InsertEventClass;
             CPDFDocument pdfDoc = GetPDFDocument();
+            CPDFViewer pdfViewer= GetPDFViewer();
             if (data.InsertType == InsertType.BlankPages)
             {
-                if(pdfDoc!=null)
+                if(pdfDoc!=null && pdfViewer!=null)
                 {
                     var size = pdfDoc.GetPageSize(data.InsertIndex - 1);
                     if (size.width == 0 || size.height == 0)
                     {
                         size = pdfDoc.GetPageSize(data.InsertIndex);
                     }
-                    pdfDoc.InsertPage(data.InsertIndex, size.width, size.height, "");
+                    pdfViewer.InsertPage(data.InsertIndex, size.width, size.height, "");
                 }
                 
                 RefreshThumbnail();
@@ -1564,7 +1563,7 @@ namespace ComPDFKit.Controls.PDFControl
             }
             else if (data.InsertType == InsertType.CustomBlankPages)
             {
-                pdfDoc.InsertPage(data.InsertIndex, (float)data.PageWidth, (float)data.PageHeight, "");
+                pdfViewer?.InsertPage(data.InsertIndex, (float)data.PageWidth, (float)data.PageHeight, "");
                 RefreshThumbnail();
                 PageEditListBox.SelectedItems.Clear();
                 PageEditListBox.SelectedIndex = data.InsertIndex;
@@ -1574,7 +1573,6 @@ namespace ComPDFKit.Controls.PDFControl
                 DoAddFromOtherPdf(data.FilePath, data.PageRange, data.InsertIndex, data.Password);
             }
             UpdateAllPageNum();
-            CPDFViewer pdfViewer= GetPDFViewer();
             if(pdfViewer!=null)
             {
                 pdfViewer?.UndoManager?.ClearHistory();
@@ -1607,7 +1605,7 @@ namespace ComPDFKit.Controls.PDFControl
                 CPDFDocument pdfDoc = GetPDFDocument();
                 if(pdfDoc!=null)
                 {
-                    pdfDoc.ImportPagesAtIndex(doc, "1-" + pagecount, insertindex);
+                    GetPDFViewer()?.ImportPagesAtIndex(doc, "1-" + pagecount, insertindex);
                 }
                 doc.Release(); 
                 for (int i = 0; i < pagecount; i++)
@@ -1660,12 +1658,7 @@ namespace ComPDFKit.Controls.PDFControl
                 angle = angle % 360;
                 image.LayoutTransform = new RotateTransform(angle, image.ActualWidth / 2, image.ActualHeight / 2);
                 var index = PageEditListBox.Items.IndexOf(PageEditListBox.SelectedItems[i]);
-                CPDFDocument pdfDoc = GetPDFDocument();
-                if(pdfDoc!=null)
-                {
-                    pdfDoc.RotatePage(index, (int)angleStep / 90);
-                    pdfDoc.ReleasePages(index);
-                }
+                pdfViewer?.RotatePage(index, (int)angleStep / 90);
 
                 pdfViewer?.UndoManager?.ClearHistory();
 
@@ -1845,17 +1838,16 @@ namespace ComPDFKit.Controls.PDFControl
             }
             insertIndex++;
             int pagecount = ViewportHelper.CopyDoc.PageCount;
-            CPDFDocument pdfDoc = GetPDFDocument();
-            if (pdfDoc == null)
+            CPDFViewer pdfViewer=GetPDFViewer();
+            if (pdfViewer == null)
             {
                 return;
             }
-            bool result = pdfDoc.ImportPagesAtIndex(ViewportHelper.CopyDoc, "1-" + pagecount, insertIndex);
+            bool result = pdfViewer.ImportPagesAtIndex(ViewportHelper.CopyDoc, "1-" + pagecount, insertIndex);
             if (!result)
             {
                 return;
             }
-            CPDFViewer pdfViewer=GetPDFViewer();
             pdfViewer?.UpdateVirtualNodes();
             AddBlankPages(pagecount, insertIndex);
             ItemsInViewHitTest();
@@ -1919,9 +1911,8 @@ namespace ComPDFKit.Controls.PDFControl
                 bindPageList.Insert(preindex, targetitem);
                 bindPageList.Insert(laterIndex, sourceitem);
 
-                CPDFDocument pdfDoc= GetPDFDocument();
-                pdfDoc?.ExchangePage(preindex, laterIndex);
                 CPDFViewer pdfViewer=GetPDFViewer();
+                pdfViewer?.ExchangePage(preindex, laterIndex);
                 pdfViewer?.UndoManager?.ClearHistory();
 
                 PageEditListBox.SelectedItems.Add(targetitem);
@@ -1963,17 +1954,16 @@ namespace ComPDFKit.Controls.PDFControl
                 {
                     bindPageList.RemoveAt(pages[i]);
                 } 
-                CPDFDocument pdfDoc=GetPDFDocument();
-                if(pdfDoc==null)
+                CPDFViewer pdfViewer= GetPDFViewer();
+                if(pdfViewer==null)
                 {
                     return;
                 }
-                var r = pdfDoc.RemovePages(pages.ToArray());
+                var r = pdfViewer.RemovePages(pages.ToArray());
                 if (!r)
                 {
                     return;
                 }
-                CPDFViewer pdfViewer= GetPDFViewer();
                 pdfViewer?.UndoManager?.ClearHistory();
 
                 UpdateAllPageNum();
@@ -2112,12 +2102,12 @@ namespace ComPDFKit.Controls.PDFControl
                 insertRange = pagerange;
                 pagecount = page.Count;
             }
-            CPDFDocument pdfDoc = GetPDFDocument();
-            if(pdfDoc == null)
+            CPDFViewer pdfViewer = GetPDFViewer();
+            if(pdfViewer == null)
             {
                 return;
             }
-            var result = pdfDoc.ImportPagesAtIndex(doc, insertRange, insertindex);
+            var result = pdfViewer.ImportPagesAtIndex(doc, insertRange, insertindex);
             if (!result)
             {
                 return;

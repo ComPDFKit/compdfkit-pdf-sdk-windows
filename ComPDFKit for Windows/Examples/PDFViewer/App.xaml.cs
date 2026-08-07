@@ -6,13 +6,9 @@ using System.IO;
 using System.Reflection;
 using System.Resources; 
 using System.Threading;
-using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Data;
-using System.Windows.Threading;
-using System.Xml;
 using ComPDFKit.NativeMethod;
-using ComPDFKit.PDFDocument;
 using ComPDFKit.Controls.Helper;
 using PDFViewer.Properties;
 
@@ -39,7 +35,7 @@ namespace PDFViewer
                 return false; 
             }
 
-            LicenseErrorCode verifyResult = CPDFSDKVerifier.LicenseVerify(SDKLicenseHelper.GetLicenseXMLPath()); 
+            LicenseErrorCode verifyResult = CPDFSDKVerifier.LicenseVerify(SDKLicenseHelper.GetLicenseXMLPath());
             return (verifyResult == LicenseErrorCode.E_LICENSE_SUCCESS); 
         }
 
@@ -60,27 +56,12 @@ namespace PDFViewer
             Thread.CurrentThread.CurrentCulture = new CultureInfo(CurrentCulture);
 
             base.OnStartup(e);
-             
+
             LicenseVerify();
-            //CPDFSDKVerifier.PrintPermissions();
-            //CPDFSDKVerifier.LicenseRefreshed -= CPDFSDKVerifier_LicenseRefreshed;
-            //CPDFSDKVerifier.LicenseRefreshed += CPDFSDKVerifier_LicenseRefreshed;
+            CPDFSDKVerifier.PrintPermissions();
             HistoryFile(@"TestFile\ComPDFKit_Sample_File_Windows.pdf");
             FileHistoryHelper<PDFFileInfo>.Instance.LoadHistory();
         }
-
-        //private void CPDFSDKVerifier_LicenseRefreshed(object sender, ResponseModel e)
-        //{
-        //    if(e != null)
-        //    {
-        //        string message = string.Format("{0} {1}", e.Code, e.Message);
-        //        Trace.WriteLine(message);
-        //    }
-        //    else
-        //    {
-        //        Trace.WriteLine("Network not connected."); 
-        //    } 
-        //}
 
         private void HistoryFile(string item)
         {

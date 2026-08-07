@@ -296,7 +296,6 @@ namespace ComPDFKit.Tool
                 editTextFindSelection.GetTextArea(true).GetLastSelectChars();
                 if (editTextArea != null)
                 {
-                    findSelectionEditPage.EndEdit();
                     findSelectionEditPage.FindText(findText, options);
                     editTextFindSelectionList = findSelectionEditPage.GetTextFindSelectionList();
                     {

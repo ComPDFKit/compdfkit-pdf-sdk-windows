@@ -101,7 +101,7 @@ namespace ComPDFKit.Controls.Edit
                 }
             }
 
-            editPage.EndEdit();
+            
             if (EditEvents.Count > 0 && newBrush != null)
             {
                 byte[] Color = new byte[3];
@@ -152,7 +152,7 @@ namespace ComPDFKit.Controls.Edit
                 }
             }
 
-            editPage.EndEdit();
+            
             if (EditEvents.Count > 0 && newBrush != null)
             {
                 byte[] Color = new byte[3];
@@ -202,7 +202,7 @@ namespace ComPDFKit.Controls.Edit
                 ToolView.UpdateRender(oldRect, pathAreas[0]);
             }
 
-            editPage.EndEdit();
+            
         }
 
         private void ToolView_SelectedDataChanged(object sender, SelectedAnnotData e)
@@ -330,7 +330,7 @@ namespace ComPDFKit.Controls.Edit
                 ToolView.GetCPDFViewer()?.UpdateRenderFrame();
             }
 
-            editPage.EndEdit();
+            
         }
 
         private void RotateUI_RotationChanged(object sender, double e)
@@ -369,7 +369,7 @@ namespace ComPDFKit.Controls.Edit
                 ToolView.GetCPDFViewer()?.UpdateRenderFrame();
             }
 
-            editPage.EndEdit();
+            
             RotationTxb.Text = pathAreas.FirstOrDefault().GetRotation().ToString();
         }
 
@@ -424,7 +424,7 @@ namespace ComPDFKit.Controls.Edit
                 ToolView.GetCPDFViewer()?.UpdateRenderFrame();
             }
 
-            editPage.EndEdit();
+            
         }
 
         private void SliderOpacity_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -474,7 +474,7 @@ namespace ComPDFKit.Controls.Edit
                 ToolView.GetCPDFViewer()?.UpdateRenderFrame();
             }
 
-            editPage.EndEdit();
+            
         }
 
         private void PathClipBtn_Click(object sender, RoutedEventArgs e)
@@ -564,7 +564,7 @@ namespace ComPDFKit.Controls.Edit
                 ToolView.GetCPDFViewer()?.UpdateRenderFrame();
             }
 
-            editPage.EndEdit();
+            
         }
 
         private void RotationTxb_LostFocus(object sender, RoutedEventArgs e)

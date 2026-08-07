@@ -100,7 +100,7 @@ namespace ComPDFKit.Controls.Edit
                 ToolView.UpdateRender(oldRect, imageAreas[0]);
             }
 
-            editPage.EndEdit();
+            
             SetImageThumb();
         }
 
@@ -293,7 +293,7 @@ namespace ComPDFKit.Controls.Edit
                 ToolView.GetCPDFViewer()?.UpdateRenderFrame();
             }
 
-            editPage.EndEdit();
+            
             if (imageAreas.Count == 1)
                 SetImageThumb();
 
@@ -350,7 +350,7 @@ namespace ComPDFKit.Controls.Edit
                 ToolView.GetCPDFViewer()?.UpdateRenderFrame();
             }
 
-            editPage.EndEdit();
+            
             RotationTxb.Text = imageAreas.FirstOrDefault().GetRotation().ToString();
             if (imageAreas.Count == 1)
                 SetImageThumb();
@@ -416,7 +416,7 @@ namespace ComPDFKit.Controls.Edit
                 ToolView.GetCPDFViewer()?.UpdateRenderFrame();
             }
 
-            editPage.EndEdit();
+            
             if (imageAreas.Count == 1)
                 SetImageThumb();
         }
@@ -468,7 +468,7 @@ namespace ComPDFKit.Controls.Edit
                 ToolView.GetCPDFViewer()?.UpdateRenderFrame();
             }
 
-            editPage.EndEdit();
+            
             if (imageAreas.Count == 1)
                 SetImageThumb();
         }
@@ -507,7 +507,7 @@ namespace ComPDFKit.Controls.Edit
                             ToolView.UpdateRender(oldRect, imageAreas[0]);
                         }
 
-                        editPage.EndEdit();
+                        
                         SetImageThumb();
                     }
                 }
@@ -637,7 +637,7 @@ namespace ComPDFKit.Controls.Edit
                 ToolView.GetCPDFViewer()?.UpdateRenderFrame();
             }
 
-            editPage.EndEdit();
+            
             if(imageAreas.Count == 1)
                 SetImageThumb();
         }

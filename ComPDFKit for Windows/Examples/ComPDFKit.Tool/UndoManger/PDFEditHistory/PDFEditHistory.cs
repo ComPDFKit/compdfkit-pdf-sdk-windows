@@ -12,10 +12,6 @@ namespace ComPDFKit.Tool.UndoManger
             if (EditPage != null && EditPage.IsValid())
             {
                 bool result = EditPage.Redo();
-                if (result)
-                {
-                    EditPage.EndEdit();
-                }
                 return result;
 
             }
@@ -28,10 +24,6 @@ namespace ComPDFKit.Tool.UndoManger
             if (EditPage != null && EditPage.IsValid())
             {
                 bool result = EditPage.Undo();
-                if (result)
-                {
-                    EditPage.EndEdit();
-                }
                 return result;
             }
             return false;

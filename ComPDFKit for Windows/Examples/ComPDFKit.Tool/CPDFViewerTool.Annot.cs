@@ -261,7 +261,7 @@ namespace ComPDFKit.Tool
                 default:
                     break;
             }
-            return (baseLayer as CreateAnnotTool).StartDraw(point, cropPoint, cPDFPage, paintRect, pageBound, annotType, PDFViewer, PDFViewer.GetZoom());
+            return (baseLayer as CreateAnnotTool).StartDraw(point, cropPoint, cPDFPage, pageBound, pageBound, annotType, PDFViewer, PDFViewer.GetZoom());
         }
 
         public void MultipleClick()

@@ -175,7 +175,8 @@ namespace ComPDFKit.Tool
                     {
                         CRect textRect = new CRect();
                         string textContent = "";
-                        while (mPDFTextSearcher.FindNext(pageCore, textPage, ref textRect, ref textContent, ref startIndex))
+                        List<CPoint> pointList = new List<CPoint>();
+                        while (mPDFTextSearcher.FindNext(pageCore, textPage, ref textRect, ref textContent, ref startIndex, ref pointList))
                         {
                             if (textContent == "")
                             {

@@ -29,6 +29,7 @@ namespace PDFViewer
     {
         #region Properties
         private string currentMode = "Viewer";
+        private bool hasNonPageEditChanges = false;
         private double[] zoomLevelList = { 1f, 8f, 12f, 25, 33f, 50, 66f, 75, 100, 125, 150, 200, 300, 400, 600, 800, 1000 };
 
         private PDFViewControl viewControl;
@@ -214,6 +215,7 @@ namespace PDFViewer
         private void BotaBarControl_DeleteSignatureEvent(object sender, EventArgs e)
         {
             viewControl.PDFViewTool.IsDocumentModified = true;
+            hasNonPageEditChanges = true;
             DigitalSignatureControl_OnSignatureStatusChanged(sender, e);
         }
 
@@ -480,6 +482,8 @@ namespace PDFViewer
         private void DigitalSignatureControl_OnCanSaveChanged(object sender, bool e)
         {
             this.CanSave = e;
+            if (e)
+                hasNonPageEditChanges = true;
         }
 
         #endregion
@@ -634,6 +638,11 @@ namespace PDFViewer
             }
             else if (item.Tag as string == "Content Editor")
             {
+                if (hasNonPageEditChanges)
+                {
+                    if (viewControl?.GetCPDFViewer()?.SyncRenderInstancesWithTempCopy() == true)
+                        hasNonPageEditChanges = false;
+                }
                 contentEditControl.PdfViewControl = viewControl;
                 contentEditControl.InitWithPDFViewer(viewControl);
                 displaySettingsControl.SetVisibilityWhenContentEdit(Visibility.Collapsed);
@@ -810,18 +819,17 @@ namespace PDFViewer
                 string savePath = ComPDFKit.Controls.Helper.CommonHelper.GetGeneratePathOrEmpty("PDF files (*.pdf)|*.pdf", viewControl.GetCPDFViewer().GetDocument().FileName + "_Flattened.pdf");
                 if (!string.IsNullOrEmpty(savePath))
                 {
+                    CPDFViewer pdfViewer = viewControl.GetCPDFViewer();
                     if (CanSave)
                     {
                         SaveFile();
 
                         viewControl.PDFViewTool.IsDocumentModified = false;
                     }
-                    CPDFDocument document = CPDFDocument.InitWithFilePath(viewControl.GetCPDFViewer().GetDocument().FilePath);
-                    if (document?.WriteFlattenToFilePath(savePath) == true)
+                    if (pdfViewer.SaveFlattenCopyToFilePath(savePath))
                     {
                         System.Diagnostics.Process.Start("Explorer.exe", "/select," + savePath);
                     }
-                    document?.Release();
                 }
             }
         }
@@ -854,6 +862,8 @@ namespace PDFViewer
         private void PdfFormControlRefreshAnnotList(object sender, EventArgs e)
         {
             botaBarControl.LoadAnnotationList();
+            if (currentMode != "Document Editor")
+                hasNonPageEditChanges = true;
         }
 
         /// <summary>
@@ -864,11 +874,15 @@ namespace PDFViewer
         private void ControlOnCanSaveChanged(object sender, bool e)
         {
             this.CanSave = e;
+            if (e && currentMode != "Document Editor" && sender != pageEditControl)
+                hasNonPageEditChanges = true;
         }
 
         private void PDFViewTool_DocumentModifiedChanged(object sender, EventArgs e)
         {
             CanSave = viewControl.PDFViewTool.IsDocumentModified;
+            if (CanSave && currentMode != "Document Editor")
+                hasNonPageEditChanges = true;
         }
         
         protected virtual void OnPropertyChanged([CallerMemberName] string propertyName = null)
@@ -931,6 +945,7 @@ namespace PDFViewer
 
                 case "Save":
                     CanSave = true;
+                    hasNonPageEditChanges = true;
                     break;
 
                 default:
@@ -1010,6 +1025,7 @@ namespace PDFViewer
                     {
                         pdfDoc.Release();
                         viewControl = passwordViewer;
+                        hasNonPageEditChanges = false;
                         LoadDocument();
                         FileChangeEvent?.Invoke(null, EventArgs.Empty);
                     }
@@ -1043,7 +1059,11 @@ namespace PDFViewer
 
                 if (saveDialog.ShowDialog() == true)
                 {
-                    pdfDoc.WriteToFilePath(saveDialog.FileName);
+                    if (pdfviewer.SaveDocumentToFilePath(saveDialog.FileName))
+                    {
+                        hasNonPageEditChanges = false;
+                        AfterSaveAsFileEvent?.Invoke(this, saveDialog.FileName);
+                    }
                 }
             }
         }
@@ -1065,8 +1085,9 @@ namespace PDFViewer
                 {
                     if (!string.IsNullOrEmpty(pdfDoc.FilePath))
                     {
-                        if (pdfDoc.WriteToLoadedPath())
+                        if (pdfviewer.SaveDocumentToLoadedPath())
                         {
+                            hasNonPageEditChanges = false;
                             return;
                         }
                     }
@@ -1080,8 +1101,9 @@ namespace PDFViewer
 
                     if (saveDialog.ShowDialog() == true)
                     {
-                        if (pdfDoc.WriteToFilePath(saveDialog.FileName))
+                        if (pdfviewer.SaveDocumentToFilePath(saveDialog.FileName))
                         {
+                            hasNonPageEditChanges = false;
                             AfterSaveAsFileEvent?.Invoke(this, saveDialog.FileName);
                         }
                     }
@@ -1095,14 +1117,9 @@ namespace PDFViewer
 
         public void CloseFile()
         {
-            if (viewControl != null && viewControl.PDFViewTool != null)
+            if (viewControl != null)
             {
-                CPDFViewer pdfviewer = viewControl.PDFViewTool.GetCPDFViewer();
-                CPDFDocument pdfDoc = pdfviewer?.GetDocument();
-                if(pdfDoc !=null)
-                {
-                    pdfDoc.Release();
-                }    
+                viewControl.CloseDocument();
             }
         }
 
