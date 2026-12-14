@@ -23,7 +23,7 @@ using System.Windows.Documents;
 using System.Windows.Media;
 using System.Xml.Linq;
 using static ComPDFKit.PDFAnnotation.CTextAttribute.CFontNameHelper;
-using ComPDFKit.Tool.UndoManger;
+using ComPDFKit.Tool.UndoManager;
 using ComPDFKit.Tool.Help;
 using ComPDFKitViewer.Helper;
 
@@ -43,27 +43,47 @@ namespace ComPDFKit.Tool
         public event EventHandler<CPDFAnnotation> WidgetCreatedHandler;
 
         private CustomizeLayer formPopLayer=null;
-        private BaseWidget editingWidget;
+        /// <summary>
+        /// The text field currently being edited through the pop-up TextBox. Identified by page
+        /// and annotation index: the annotation layer hands out a new BaseWidget instance after
+        /// every zoom, so holding the instance itself would not survive one.
+        /// </summary>
+        private AnnotData editingWidgetData;
         // Inner default pop-up control
         private bool isInternalPopup;
 
+        /// <summary>
+        /// Hides the underlying widget while it is being edited, so its rendered appearance does
+        /// not show through the text being typed.
+        /// </summary>
+        /// <remarks>
+        /// Widgets are drawn onto a shared Direct2D surface, where DrawingVisual.Opacity has no
+        /// effect. The viewer is told which widget is being edited instead, and skips it by page
+        /// and annotation index while drawing the annotation layer.
+        /// Nothing is refreshed when the state has not actually changed: every left button press
+        /// goes through HideWidgetHitPop, and most of the time there is no pop-up to take down.
+        /// </remarks>
         private void SetEditingWidgetVisual(BaseWidget widget)
         {
-            if (ReferenceEquals(editingWidget, widget))
+            AnnotData widgetData = widget?.GetAnnotData();
+            if (IsSameWidget(editingWidgetData, widgetData))
             {
                 return;
             }
 
-            if (editingWidget != null)
+            editingWidgetData = widgetData;
+            PDFViewer?.SetEditingWidget(widgetData);
+            PDFViewer?.UpdateAnnotFrame();
+        }
+
+        private static bool IsSameWidget(AnnotData left, AnnotData right)
+        {
+            if (left == null || right == null)
             {
-                editingWidget.Opacity = 1;
+                return left == null && right == null;
             }
 
-            editingWidget = widget;
-            if (editingWidget != null)
-            {
-                editingWidget.Opacity = 0;
-            }
+            return left.PageIndex == right.PageIndex && left.AnnotIndex == right.AnnotIndex;
         }
 
         public bool IsAnnotReadOnly(BaseAnnot checkAnnot)
@@ -337,6 +357,9 @@ namespace ComPDFKit.Tool
                         eventparam.UI = textui;
                         WidgetActionHandler?.Invoke(this, eventparam);
 
+                        // Leaving the edit state refreshes the whole layer once, so a text
+                        // change does not need a refresh of its own on that path.
+                        bool clearEditing = IsSameWidget(editingWidgetData, currentForm?.GetAnnotData());
                         if (currentForm != null && eventparam.Handled == false)
                         {
                             AnnotData formData = currentForm.GetAnnotData();
@@ -352,11 +375,14 @@ namespace ComPDFKit.Tool
                                 updateWidget.SetText(textui.Text);
                                 textHistory.CurrentParam = ParamConverter.CPDFDataConverterToAnnotParam(doc, formData.PageIndex, formData.Annot);
                                 updateWidget.UpdateFormAp();
-                                viewer?.UpdateAnnotFrame();
+                                if (!clearEditing)
+                                {
+                                    viewer?.UpdateAnnotFrame();
+                                }
                                 viewer?.UndoManager.AddHistory(textHistory);
                             }
                         }
-                        if (ReferenceEquals(editingWidget, currentForm))
+                        if (clearEditing)
                         {
                             SetEditingWidgetVisual(null);
                         }
@@ -639,14 +665,16 @@ namespace ComPDFKit.Tool
                 CTextAttribute textAttribute = textWidget.GetTextAttribute();
                 if (textAttribute.FontSize > 0)
                 {
-                    textui.FontSize = textAttribute.FontSize * annotData.CurrentZoom;
+                    // Same formula the editor was built with: PDF's 72 dpi converted to WPF's
+                    // 96 dpi. Skip it and every zoom leaves the text at three quarters of the
+                    // size it should be.
+                    textui.FontSize = textAttribute.FontSize * annotData.CurrentZoom / 72D * 96D;
                 }
                 SetFormRotateTransform(textui, annotData);
                 if (textAttribute.FontSize <= 0)
                 {
                     UpdateAutoTextFieldFontSize(textui, textWidget.IsMultiLine);
                 }
-                SetEditingWidgetVisual(hitform);
                 textui.SetValue(PopupAttachDataProperty, hitform);
                 formPopLayer?.Arrange();
             }
@@ -723,6 +751,10 @@ namespace ComPDFKit.Tool
                 BaseAnnot baseAnnot = hitForm;
                 annotLayer.GetUpdate(ref baseAnnot);
                 hitForm = baseAnnot as BaseWidget;
+                if (hitForm == null)
+                {
+                    return;
+                }
 
                 if (hitForm.GetFormType()==C_WIDGET_TYPE.WIDGET_TEXTFIELD && (popui is TextBox))
                 {

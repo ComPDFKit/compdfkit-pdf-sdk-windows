@@ -30,6 +30,16 @@ Module PDFRedactTest
 
         Console.WriteLine("--------------------")
 
+        ' Erasure redact
+        Dim document2 As CPDFDocument = CPDFDocument.InitWithFilePath("CommonFivePage.pdf")
+        If ErasureRedact(document2) Then
+            Console.WriteLine("Erasure redaction done.")
+        Else
+            Console.WriteLine("Erasure redaction failed.")
+        End If
+        document2.Release()
+        Console.WriteLine("--------------------")
+
         Console.WriteLine("Done!")
         Console.WriteLine("--------------------")
 
@@ -73,6 +83,32 @@ Module PDFRedactTest
         ' Validation: try to get the text of the covered area
         Dim str As String = newDocument.PageAtIndex(0).GetTextPage().GetSelectText(New CPoint(60, 200), New CPoint(560, 250), New CPoint(0, 0))
         Console.WriteLine("Text in the redacted area is: {0}", str)
+        Return True
+    End Function
+
+    ' Erase an area without overlay text or fill color, applying the redaction on the page only
+    Private Function ErasureRedact(document As CPDFDocument) As Boolean
+        Dim page As CPDFPage = document.PageAtIndex(0)
+        Dim redactAnnot As CPDFRedactAnnotation = TryCast(page.CreateAnnot(C_ANNOTATION_TYPE.C_ANNOTATION_REDACT), CPDFRedactAnnotation)
+        redactAnnot.SetRect(New CRect(300, 300, 400, 240))
+        redactAnnot.UpdateAp()
+
+        ' Apply the redaction on this page only.
+        If Not page.ApplyRedaction() Then
+            Return False
+        End If
+
+        Dim path As String = outputPath & "\ErasureRedactTest.pdf"
+        If Not document.WriteToFilePath(path) Then
+            Return False
+        End If
+        Console.WriteLine("Browse the changed file in " & path)
+
+        ' Validation: try to get the text of the erased area
+        Dim newDocument As CPDFDocument = CPDFDocument.InitWithFilePath(path)
+        Dim str As String = newDocument.PageAtIndex(0).GetTextPage().GetSelectText(New CPoint(300, 240), New CPoint(400, 300), New CPoint(0, 0))
+        Console.WriteLine("Text in the erasure redacted area is: {0}", str)
+        newDocument.Release()
         Return True
     End Function
 End Module

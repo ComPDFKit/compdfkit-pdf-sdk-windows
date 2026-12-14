@@ -292,12 +292,50 @@ namespace ComPDFKit.Tool.DrawTool
             Present();
         }
 
+        /// <summary>
+        /// Direct2D 的 Vis 模式会把一页拆成若干固定瓦片，同时在它们下面保留一块整可见区的
+        /// 占位项。选区若对每个 RenderData 都画一遍，半透明画笔就会反复叠加、看上去不透明。
+        /// 该页一旦有瓦片，占位项就不参与绘制。
+        /// </summary>
+        private static List<RenderData> FilterDirect2DVisTilePlaceholders(List<RenderData> renderDatas)
+        {
+            if (renderDatas == null || renderDatas.Count == 0)
+            {
+                return renderDatas;
+            }
+
+            HashSet<int> tiledPages = new HashSet<int>(
+                renderDatas.Where(data => data != null && data.IsDirect2DVisTile)
+                    .Select(data => data.PageIndex));
+            if (tiledPages.Count == 0)
+            {
+                return renderDatas;
+            }
+
+            return renderDatas.Where(data => data != null &&
+                (!tiledPages.Contains(data.PageIndex) || data.IsDirect2DVisTile)).ToList();
+        }
+
+        /// <summary>
+        /// 瓦片只画自己覆盖的那条，否则每个瓦片都会画出整页的选区、再次形成叠加。
+        /// </summary>
+        private static Rect GetSelectionClipRect(RenderData paintRange)
+        {
+            Rect clipRect = paintRange.PageBound;
+            if (paintRange.IsDirect2DVisTile)
+            {
+                clipRect.Intersect(paintRange.PaintRect);
+            }
+
+            return clipRect;
+        }
+
         private void DrawSelectRange(DrawingContext dc, TextSelectInfo SelectTextItem, CPDFViewer cPDFViewer)
         {
             List<RenderData> renderDatas=new List<RenderData>();
             if (cPDFViewer.CurrentRenderFrame!=null)
             {
-                renderDatas = cPDFViewer.CurrentRenderFrame.GetRenderDatas();
+                renderDatas = FilterDirect2DVisTilePlaceholders(cPDFViewer.CurrentRenderFrame.GetRenderDatas());
             }
 
             foreach (RenderData PaintRange in renderDatas)
@@ -345,7 +383,7 @@ namespace ComPDFKit.Tool.DrawTool
                         RawPaintRect.Y += BorderRect.Y;
 
                         RectangleGeometry clipGeometry = new RectangleGeometry();
-                        clipGeometry.Rect = BorderRect;
+                        clipGeometry.Rect = GetSelectionClipRect(PaintRange);
                         dc.PushClip(clipGeometry);
                         Rect paintRect = RawPaintRect;
                         dc.DrawRectangle(SelectRect.PaintBrush, null, paintRect);

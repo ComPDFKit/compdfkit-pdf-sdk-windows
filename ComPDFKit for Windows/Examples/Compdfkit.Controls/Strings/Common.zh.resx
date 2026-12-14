@@ -243,11 +243,32 @@
   <data name="Menu_Copy" xml:space="preserve">
     <value>复制</value>
   </data>
+  <data name="Menu_CopyTableData" xml:space="preserve">
+    <value>复制表格数据</value>
+  </data>
+  <data name="Menu_ImportTable" xml:space="preserve">
+    <value>导入表格</value>
+  </data>
   <data name="Menu_Cut" xml:space="preserve">
     <value>剪切</value>
   </data>
   <data name="Menu_Delete" xml:space="preserve">
     <value>删除</value>
+  </data>
+  <data name="Menu_OpenAttachment" xml:space="preserve">
+    <value>打开附件</value>
+  </data>
+  <data name="Menu_SaveAttachment" xml:space="preserve">
+    <value>附件另存为...</value>
+  </data>
+  <data name="Msg_OpenRiskyAttachment" xml:space="preserve">
+    <value>此附件可能包含程序或脚本，打开可能危害您的计算机。仍要打开吗？</value>
+  </data>
+  <data name="Menu_MergeTextBlocks" xml:space="preserve">
+    <value>合并文字块</value>
+  </data>
+  <data name="Menu_SplitTextBlock" xml:space="preserve">
+    <value>拆分文字块</value>
   </data>
   <data name="Menu_DoubleContinuous" xml:space="preserve">
     <value>双页连续</value>
@@ -485,6 +506,9 @@
   </data>
   <data name="Warn_NotSave" xml:space="preserve">
     <value>已修改，是否保存更改？</value>
+  </data>
+  <data name="Warn_SaveBeforeAI" xml:space="preserve">
+    <value>文档有未保存的修改。AI 识别基于已保存的文档，需要先保存。是否现在保存？</value>
   </data>
   <data name="Tip_Permission" xml:space="preserve">
     <value>具有权限限制</value>

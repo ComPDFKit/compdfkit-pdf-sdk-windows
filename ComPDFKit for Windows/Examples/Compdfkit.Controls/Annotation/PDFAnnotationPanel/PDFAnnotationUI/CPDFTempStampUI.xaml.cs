@@ -9,7 +9,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using ComPDFKit.Tool.Help;
-using ComPDFKit.Tool.UndoManger;
+using ComPDFKit.Tool.UndoManager;
 using ComPDFKitViewer.Helper;
 
 namespace ComPDFKit.Controls.PDFControlUI

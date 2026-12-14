@@ -10,6 +10,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows;
@@ -138,10 +139,33 @@ namespace ComPDFKit.Controls.PDFControl
             InitializeComponent();
         }
 
+        /// <summary>
+        /// Whether every page may be changed now. The viewer refuses only pages still waiting
+        /// for AI preparation in AI content editing; anywhere else every page passes.
+        /// </summary>
+        private bool CanEditPages(IEnumerable<int> pageIndexes, bool requestPreparation = true)
+        {
+            CPDFViewer viewer = GetPDFViewer();
+            if (viewer == null) return false;
+            foreach (int index in pageIndexes)
+            {
+                if (viewer.CanEditPage(index)) continue;
+                if (requestPreparation)
+                {
+                    viewer.RequestEditPagePreparation(index);
+                    MessageBox.Show("This page must finish AI analysis before it can be edited.");
+                }
+                return false;
+            }
+            return true;
+        }
+
         public void PageEdit(string PageEditString)
         {
             var list = GetListFromSelectedItems();
             CPDFDocument pdfDoc = GetPDFDocument();
+            if ((PageEditString == "Replace" || PageEditString == "Copy") &&
+                !CanEditPages(list.ConvertAll(item => PageEditListBox.Items.IndexOf(item)))) return;
             if (PageEditString == "Insert" && pdfDoc!=null)
             {
                 CPDFPageInsertWindow pageInsertWindow = new CPDFPageInsertWindow();
@@ -1080,6 +1104,18 @@ namespace ComPDFKit.Controls.PDFControl
                     }
                 }
             }
+            if (sender is ContextMenu menu)
+            {
+                bool ready = CanEditPages(GetListFromSelectedItems().ConvertAll(item => PageEditListBox.Items.IndexOf(item)), false);
+                foreach (var child in menu.Items)
+                {
+                    if (child is MenuItem item && (item.Name == "Delete" || item.Name == "LeftRotate" ||
+                        item.Name == "RightRotate" || item.Name == "Exchange" || item.Name == "Replace"))
+                    {
+                        item.IsEnabled = ready;
+                    }
+                }
+            }
         }
 
 
@@ -1483,23 +1519,23 @@ namespace ComPDFKit.Controls.PDFControl
                 MidLane.Visibility = Visibility.Collapsed;
                 return;
             }
+            if (sourceindex >= 0 &&
+                !CanEditPages(Enumerable.Range(Math.Min(sourceindex, targetindex), Math.Abs(sourceindex - targetindex) + 1)))
+            {
+                MidLane.Visibility = Visibility.Collapsed;
+                return;
+            }
             var source = PageEditListBox.Items[sourceindex];
+            CPDFViewer pdfViewer=GetPDFViewer();
+            if (pdfViewer == null || !pdfViewer.MovePage(sourceindex, targetindex))
+            {
+                MidLane.Visibility = Visibility.Collapsed;
+                return;
+            }
             bindPageList.RemoveAt(sourceindex);
             MidLane.Visibility = Visibility.Collapsed;
-
             bindPageList.Insert(targetindex, source as ListBoxItem);
             PageEditListBox.SelectedItems.Add(source);
-
-            CPDFViewer pdfViewer=GetPDFViewer();
-            if(pdfViewer != null)
-            {
-                var result = pdfViewer.MovePage(sourceindex, targetindex);
-                if (!result)
-                {
-                    MidLane.Visibility = Visibility.Collapsed;
-                    return;
-                }
-            }
            
             if(pdfViewer!=null)
             {
@@ -1585,6 +1621,7 @@ namespace ComPDFKit.Controls.PDFControl
 
         public void DoReplace()
         {
+            if (!CanEditPages(GetListFromSelectedItems().ConvertAll(item => PageEditListBox.Items.IndexOf(item)))) return;
             if (PageEditListBox.SelectedItems.Count < 1)
             {
                 ShowAlertWithTimeout(AlertType.EmptyPageAlert);
@@ -1639,6 +1676,7 @@ namespace ComPDFKit.Controls.PDFControl
 
         private void DoRotate(double angleStep)
         {
+            if (!CanEditPages(GetListFromSelectedItems().ConvertAll(item => PageEditListBox.Items.IndexOf(item)))) return;
             if (viewControl == null) return;
             if (PageEditListBox.SelectedItems.Count < 1)
             {
@@ -1656,9 +1694,9 @@ namespace ComPDFKit.Controls.PDFControl
                 double angle = (double)image.LayoutTransform.GetValue(RotateTransform.AngleProperty);
                 angle += angleStep;
                 angle = angle % 360;
-                image.LayoutTransform = new RotateTransform(angle, image.ActualWidth / 2, image.ActualHeight / 2);
                 var index = PageEditListBox.Items.IndexOf(PageEditListBox.SelectedItems[i]);
-                pdfViewer?.RotatePage(index, (int)angleStep / 90);
+                if (pdfViewer == null || !pdfViewer.RotatePage(index, (int)angleStep / 90)) return;
+                image.LayoutTransform = new RotateTransform(angle, image.ActualWidth / 2, image.ActualHeight / 2);
 
                 pdfViewer?.UndoManager?.ClearHistory();
 
@@ -1885,6 +1923,7 @@ namespace ComPDFKit.Controls.PDFControl
 
         private void DoExchange(List<ListBoxItem> pageLists)
         {
+            if (!CanEditPages(pageLists.ConvertAll(item => PageEditListBox.Items.IndexOf(item)))) return;
             if (pageLists.Count <= 1)
             {
                 return;
@@ -1906,13 +1945,12 @@ namespace ComPDFKit.Controls.PDFControl
                 var sourceitem = PageEditListBox.Items[preindex] as ListBoxItem;
                 var targetitem = PageEditListBox.Items[laterIndex] as ListBoxItem;
 
+                CPDFViewer pdfViewer=GetPDFViewer();
+                if (pdfViewer == null || !pdfViewer.ExchangePage(preindex, laterIndex)) return;
                 bindPageList.Remove(sourceitem);
                 bindPageList.Remove(targetitem);
                 bindPageList.Insert(preindex, targetitem);
                 bindPageList.Insert(laterIndex, sourceitem);
-
-                CPDFViewer pdfViewer=GetPDFViewer();
-                pdfViewer?.ExchangePage(preindex, laterIndex);
                 pdfViewer?.UndoManager?.ClearHistory();
 
                 PageEditListBox.SelectedItems.Add(targetitem);
@@ -1922,6 +1960,7 @@ namespace ComPDFKit.Controls.PDFControl
          
         private void DoDelete(List<ListBoxItem> pageLists, bool tip)
         {
+            if (!CanEditPages(pageLists.ConvertAll(item => PageEditListBox.Items.IndexOf(item)))) return;
             if (pageLists.Count == 0)
             {
                 ShowAlertWithTimeout(AlertType.EmptyPageAlert);
@@ -1950,10 +1989,6 @@ namespace ComPDFKit.Controls.PDFControl
                 pages.Sort();
 
                 if (pages.Count == 0) return;
-                for (int i = pages.Count - 1; i >= 0; i--)
-                {
-                    bindPageList.RemoveAt(pages[i]);
-                } 
                 CPDFViewer pdfViewer= GetPDFViewer();
                 if(pdfViewer==null)
                 {
@@ -1964,6 +1999,8 @@ namespace ComPDFKit.Controls.PDFControl
                 {
                     return;
                 }
+                for (int i = pages.Count - 1; i >= 0; i--)
+                    bindPageList.RemoveAt(pages[i]);
                 pdfViewer?.UndoManager?.ClearHistory();
 
                 UpdateAllPageNum();
@@ -2329,7 +2366,7 @@ namespace ComPDFKit.Controls.PDFControl
                
                 if(!isgetSignAp) 
                 {
-                    page.RenderPageBitmap(0, 0, imageWidth, imageHeight, 0xFFFFFFFF, bmpData, 1, true);
+                    ComPDFKit.Controls.Helper.PageRenderHelper.RenderPageBitmap(page, 0, 0, imageWidth, imageHeight, 0xFFFFFFFF, bmpData, 1, true);
                 }
             });
             if (OnThumbnailGenerated != null)

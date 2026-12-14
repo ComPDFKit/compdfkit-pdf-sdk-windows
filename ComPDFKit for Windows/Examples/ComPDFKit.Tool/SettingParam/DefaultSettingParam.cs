@@ -393,6 +393,24 @@ namespace ComPDFKit.Tool.SettingParam
             }
         }
 
+        private FileAttachmentParam fileAttachmentParamDef;
+        public FileAttachmentParam FileAttachmentParamDef
+        {
+            get
+            {
+                FileAttachmentParam Param = new FileAttachmentParam();
+                if (fileAttachmentParamDef.CopyTo(Param))
+                {
+                    return Param;
+                }
+                return null;
+            }
+            private set
+            {
+                value.CopyTo(fileAttachmentParamDef);
+            }
+        }
+
 
         private void InitUnderline()
         {
@@ -475,6 +493,11 @@ namespace ComPDFKit.Tool.SettingParam
         private void InitSound()
         {
             soundParamDef = new SoundParam();
+        }
+
+        private void InitFileAttachment()
+        {
+            fileAttachmentParamDef = new FileAttachmentParam();
         }
 
         #endregion
@@ -722,7 +745,8 @@ namespace ComPDFKit.Tool.SettingParam
             InitFreeText();
             InitCircle();
             InitStickyNote();
-            InitSound(); 
+            InitSound();
+            InitFileAttachment();
             #endregion
 
             #region Widget
@@ -868,6 +892,11 @@ namespace ComPDFKit.Tool.SettingParam
                 case C_ANNOTATION_TYPE.C_ANNOTATION_POPUP:
                     break;
                 case C_ANNOTATION_TYPE.C_ANNOTATION_FILEATTACHMENT:
+                    if (annotParam is FileAttachmentParam)
+                    {
+                        FileAttachmentParamDef = annotParam as FileAttachmentParam;
+                        IsOK = true;
+                    }
                     break;
                 case C_ANNOTATION_TYPE.C_ANNOTATION_SOUND:
                     if (annotParam is SoundParam)
@@ -979,7 +1008,16 @@ namespace ComPDFKit.Tool.SettingParam
             return IsOK;
         }
 
+        /// <summary>
+        /// Old misspelled name of <see cref="SetPDFEditParam"/>, kept so existing callers still build.
+        /// </summary>
+        [System.Obsolete("Use SetPDFEditParam instead.")]
         public bool SetPDFEditParamm(PDFEditParam editParam)
+        {
+            return SetPDFEditParam(editParam);
+        }
+
+        public bool SetPDFEditParam(PDFEditParam editParam)
         {
             switch (editParam.EditType)
             {
@@ -1095,6 +1133,17 @@ namespace ComPDFKit.Tool.SettingParam
         {
             get { return caretPen.Clone(); }
             set { caretPen = value; }
+        }
+
+        private Pen pDFEditTableCellHoverPen;
+
+        /// <summary>
+        /// 鼠标悬停在表格单元格上时的框线。
+        /// </summary>
+        public Pen PDFEditTableCellHoverPen
+        {
+            get { return pDFEditTableCellHoverPen.Clone(); }
+            set { pDFEditTableCellHoverPen = value; }
         }
 
         private SolidColorBrush pDFEditMoveBrush;
@@ -1635,6 +1684,10 @@ namespace ComPDFKit.Tool.SettingParam
             //PDFEdit
             CaretBrush = new SolidColorBrush(Color.FromArgb(0x46, 0x46, 0x82, 0xB4));
             CaretPen = new Pen(Brushes.Black, 1);
+            PDFEditTableCellHoverPen = new Pen(new SolidColorBrush(Color.FromRgb(0xFF, 0xC1, 0x07)), 2)
+            {
+                DashStyle = DashStyles.Dash
+            };
             PDFEditMovePen = new Pen(new SolidColorBrush(Color.FromRgb(0x00, 0xFF, 0x00)), 2);
             PDFEditMoveRectPen = new Pen(new SolidColorBrush(Color.FromRgb(0x00, 0xFF, 0x00)), 2);
             PDFEditMoveBrush = new SolidColorBrush(Color.FromArgb(0x46, 0x46, 0x82, 0xB4));

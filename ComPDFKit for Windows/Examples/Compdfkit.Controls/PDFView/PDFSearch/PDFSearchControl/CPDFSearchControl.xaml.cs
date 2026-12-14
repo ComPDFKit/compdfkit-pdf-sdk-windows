@@ -26,6 +26,11 @@ namespace ComPDFKit.Controls.PDFControl
 
         private PDFTextSearch textSearch;
 
+        /// <summary>
+        /// 本次搜索的全部结果，用来在页面高亮被收掉之后重新交给视图。
+        /// </summary>
+        private List<TextSearchItem> lastSearchItems = new List<TextSearchItem>();
+
         private string keyWord;
 
         private bool isClearResult = false;
@@ -85,6 +90,7 @@ namespace ComPDFKit.Controls.PDFControl
         {
             InitializeComponent();
             Loaded += PDFSearch_Loaded;
+            IsVisibleChanged += PDFSearch_IsVisibleChanged;
             DataContext = this;
         }
 
@@ -109,6 +115,26 @@ namespace ComPDFKit.Controls.PDFControl
                 ClearSearchResult();
             }
 
+        }
+
+        /// <summary>
+        /// 退出搜索（切到别的侧栏工具、收起侧栏）时收掉页面上的搜索高亮。
+        /// </summary>
+        /// <remarks>
+        /// 用 IsVisibleChanged 而不是 Unloaded：收起侧栏走的是 Visibility.Collapsed，
+        /// 控件还挂在可视树上，Unloaded 不会触发。
+        ///
+        /// 控件被 BOTA 缓存复用，切回来会重新显示，所以这里只清画在页面上的高亮，结果
+        /// 列表留着；再点结果时由 HighLightSelectResult 把结果重新交回视图。
+        /// </remarks>
+        private void PDFSearch_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+        {
+            if (IsVisible)
+            {
+                return;
+            }
+
+            ViewControl?.PDFViewTool?.CleanSearchHighLight();
         }
 
         private void PDFSearch_Loaded(object sender, RoutedEventArgs e)
@@ -267,6 +293,7 @@ namespace ComPDFKit.Controls.PDFControl
                 }
                 SearchResult.SetSearchResult(resultList);
                 ResultCount=resultList.Count;
+                lastSearchItems = totalItems;
                 ViewControl.PDFViewTool?.SetPageSelectText(totalItems);
             });
         }
@@ -337,6 +364,8 @@ namespace ComPDFKit.Controls.PDFControl
             TextSearchItem highlightItem=result.RefData as TextSearchItem;
             if(highlightItem != null)
             {
+                // 页面上的高亮可能已经被点击收掉了，先把本次搜索的结果重新交回去。
+                ViewControl.PDFViewTool?.SetPageSelectText(lastSearchItems);
                 highlightItem.CreatePaintBrush(highLightBrush.Color);
                 selectList.Add(highlightItem);
                 ViewControl.PDFToolManager?.HighLightSearchText(selectList);
@@ -349,6 +378,9 @@ namespace ComPDFKit.Controls.PDFControl
             ResultNum.Text = string.Empty;
             ResultText.Text = string.Empty;
             SearchInput.SearchKeyWord = string.Empty;
+            // 结果都清了，页面上的高亮也不该留着。
+            lastSearchItems = new List<TextSearchItem>();
+            ViewControl?.PDFViewTool?.CleanSearchHighLight();
         }
 
         private void SearchCancel_Click(object sender, RoutedEventArgs e)

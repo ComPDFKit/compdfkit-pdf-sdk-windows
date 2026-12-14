@@ -559,8 +559,23 @@ namespace PDFViewer
             SettingsDialog settingsDialog = new SettingsDialog();
             settingsDialog.LanguageChanged -= SettingsDialog_LanguageChanged;
             settingsDialog.LanguageChanged += SettingsDialog_LanguageChanged;
+            settingsDialog.DrawAnnotsFromAppearanceChanged += SettingsDialog_DrawAnnotsFromAppearanceChanged;
             settingsDialog.Owner = this;
             settingsDialog.ShowDialog();
+        }
+
+        private void SettingsDialog_DrawAnnotsFromAppearanceChanged(object sender, bool enabled)
+        {
+            // Apply to every open tab right away; documents opened later read the saved setting.
+            foreach (var tab in TabControl.Items)
+            {
+                if ((tab as TabItemExt)?.Content is MainPage mainPage)
+                {
+                    CPDFViewer viewer = mainPage.GetPDFViewControl()?.PDFViewTool?.GetCPDFViewer();
+                    if (viewer != null)
+                        viewer.DrawAnnotsFromAppearance = enabled;
+                }
+            }
         }
 
         private void SettingsDialog_LanguageChanged(object sender, string e)

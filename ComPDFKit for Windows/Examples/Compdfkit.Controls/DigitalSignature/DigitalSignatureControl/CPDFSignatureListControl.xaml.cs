@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -114,23 +113,7 @@ namespace ComPDFKit.Controls.DigitalSignature.CPDFSignatureListControl
                     foreach (CPDFSignature signature in signatureList)
                     {
                         var item = new SignatureData();
-                        CPDFSigner signer = signature.SignerList.First();
-                        bool isSignVerified = signer.IsSignVerified;
-                        bool isCertTrusted = signer.IsCertTrusted;
-                        bool notModified = signature.ModifyInfoList.Count == 0;
-                        if (isSignVerified && isCertTrusted && notModified)
-                        {
-                            item.Status = SignatureStatus.Valid;
-                        }
-                        else if (isSignVerified && !isCertTrusted && notModified)
-                        {
-                            item.Status = SignatureStatus.Unknown;
-                        }
-                        else
-                        {
-                            item.Status = SignatureStatus.Invalid;
-                        }
-                        
+                        item.Status = SignatureStatusMapper.GetStatus(signature);
                         item.Signer = signature.Name + "'s signature";
                         signatureDataList.Add(item);
                     }

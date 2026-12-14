@@ -199,6 +199,10 @@ namespace ComPDFKit.Tool.Help
                     textAnnotation.UpdateApWithImage(apPath, string.Empty, textAnnotation.GetRotation());
                     File.Delete(apPath);
                 }
+                else if (!textAnnotation.HasAp())
+                {
+                    textAnnotation.UpdateAp();
+                }
             }
             catch (Exception ex)
             {

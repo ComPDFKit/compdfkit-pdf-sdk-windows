@@ -6,7 +6,7 @@ using ComPDFKit.PDFPage;
 using ComPDFKit.PDFPage.Edit;
 using ComPDFKit.Tool.DrawTool;
 using ComPDFKit.Tool.Help;
-using ComPDFKit.Tool.UndoManger;
+using ComPDFKit.Tool.UndoManager;
 using ComPDFKit.Viewer.Annot;
 using ComPDFKit.Viewer.Helper;
 using ComPDFKitViewer;
@@ -63,6 +63,53 @@ namespace ComPDFKit.Tool
         internal static List<PDFEditCommandData> lastPDFEditArgsList { get; private set; } = new List<PDFEditCommandData>();
         internal static List<AnnotParam> lastAnnotList { get; private set; } = new List<AnnotParam>();
         private bool IsCanDoCommand = true;
+
+        private bool CanEditTargetPage(int pageIndex, bool requestPreparation = false)
+        {
+            if (PDFViewer != null && PDFViewer.CanEditPage(pageIndex))
+                return true;
+            if (requestPreparation && PDFViewer != null && pageIndex >= 0)
+                PDFViewer.RequestEditPagePreparation(pageIndex);
+            return false;
+        }
+
+        private bool CanEditSelectedPages()
+        {
+            var selected = GetMultiSelectedRect();
+            if (selected != null && selected.GetMulitSelectList().Count > 0)
+            {
+                foreach (var rect in selected.GetMulitSelectList())
+                {
+                    var area = GetEditAreaObjectListForRect(rect);
+                    if (area != null)
+                    {
+                        if (!CanEditTargetPage(area.PageIndex)) return false;
+                    }
+                    else if (!selected.GetRelationKey(rect, out int pageIndex, out int editIndex) ||
+                        !CanEditTargetPage(pageIndex))
+                        return false;
+                }
+                return true;
+            }
+            return currentEditAreaObject != null && CanEditTargetPage(currentEditAreaObject.PageIndex);
+        }
+
+        private int GetPasteTargetPage()
+        {
+            if (PDFViewer?.CurrentRenderFrame == null) return -1;
+            PDFViewer.GetePointToPage(rightPressPoint, out RenderData data, out Point pagePoint);
+            return data?.PageIndex ?? PDFViewer.CurrentRenderFrame.PageIndex;
+        }
+
+        private bool CanExecutePageWrite(RoutedUICommand command)
+        {
+            // Only content editing waits for AI; annotation and form commands are never gated.
+            if (currentModel != ToolType.ContentEdit) return true;
+            if (command == null || command.Name == "Copy" || command.Name == "SelectAll") return true;
+            if (command.Name == "Paste" || command.Name == "PasteWithoutStyle")
+                return CanEditTargetPage(GetPasteTargetPage());
+            return CanEditSelectedPages();
+        }
 
         internal void BindCommand()
         {
@@ -156,6 +203,12 @@ namespace ComPDFKit.Tool
         {
             if (e.Command is RoutedUICommand uiCommand)
             {
+                if (!CanExecutePageWrite(uiCommand))
+                {
+                    e.CanExecute = false;
+                    e.Handled = true;
+                    return;
+                }
                 switch (currentModel)
                 {
                     case ToolType.Viewer:
@@ -184,6 +237,11 @@ namespace ComPDFKit.Tool
             RoutedUICommand uiCommand = e.Command as RoutedUICommand;
             if (uiCommand != null)
             {
+                if (!CanExecutePageWrite(uiCommand))
+                {
+                    e.Handled = true;
+                    return;
+                }
                 try
                 {
                     PasteParam = null;
@@ -281,6 +339,12 @@ namespace ComPDFKit.Tool
                             e.CanExecute = true;
                             break;
                         }
+
+                        if (checkItem.EditType == CPDFEditType.EditAITable && checkItem.EditAreaCopied)
+                        {
+                            e.CanExecute = true;
+                            break;
+                        }
                     }
                     try
                     {
@@ -331,16 +395,20 @@ namespace ComPDFKit.Tool
                     SetEditCopyData();
                     if (lastPDFEditArgsList.Count > 0)
                     {
-                        PastePDFEditData(out editType);
-                        PDFViewer.UpdateRenderFrame(selectedEditPageIndex);
+                        if (!PastePDFEditData(out editType))
+                        {
+                            PDFViewer.UpdateRenderFrame(selectedEditPageIndex);
+                        }
                     }
                     break;
                 case "PasteWithoutStyle":
                     SetEditCopyData();
                     if (lastPDFEditArgsList.Count > 0)
                     {
-                        PastePDFEditData(out editType, false);
-                        PDFViewer.UpdateRenderFrame(selectedEditPageIndex);
+                        if (!PastePDFEditData(out editType, false))
+                        {
+                            PDFViewer.UpdateRenderFrame(selectedEditPageIndex);
+                        }
                     }
                     break;
                 case "SelectAll":
@@ -413,7 +481,26 @@ namespace ComPDFKit.Tool
             }
         }
 
-        private void CopyPDFEditData(out CPDFEditType editType)
+        public bool CanCopyCurrentTable()
+        {
+            return currentEditAreaObject?.cPDFEditPage != null &&
+                   currentEditAreaObject.cPDFEditArea is CPDFEditTableArea;
+        }
+
+        public bool CopyCurrentTable()
+        {
+            if (!CanCopyCurrentTable())
+            {
+                return false;
+            }
+
+            CopyPDFEditData(out CPDFEditType editType, true);
+            return editType == CPDFEditType.EditAITable &&
+                   lastPDFEditArgsList.Any(item =>
+                       item.EditType == CPDFEditType.EditAITable && item.EditAreaCopied);
+        }
+
+        private void CopyPDFEditData(out CPDFEditType editType, bool forceCopyWholeTable = false)
         {
             editType = CPDFEditType.None;
             if (CPDFEditPage.CopyPage != null)
@@ -429,12 +516,32 @@ namespace ComPDFKit.Tool
                 if (currentEditAreaObject != null)
                 {
                     PDFEditCommandData commandData = new PDFEditCommandData();
-                    if (currentEditAreaObject.cPDFEditArea.Type == CPDFEditType.EditText)
+                    CPDFEditTextArea currentTextArea = GetTextArea(currentEditAreaObject);
+                    bool copyWholeTable = currentEditAreaObject.cPDFEditArea.Type == CPDFEditType.EditAITable &&
+                                          (forceCopyWholeTable ||
+                                           currentEditAreaObject.ControlType != PointControlType.Body);
+                    if (copyWholeTable)
+                    {
+                        editType = CPDFEditType.EditAITable;
+                        CPDFEditPage editPage = currentEditAreaObject.cPDFEditPage;
+                        commandData.PDFRect = DataConversionForWPF.CRectConversionForRect(currentEditAreaObject.cPDFEditArea.GetFrame());
+                        commandData.EditAreaCopied = editPage.CopyEditArea(currentEditAreaObject.cPDFEditArea);
+                        commandData.EditType = CPDFEditType.EditAITable;
+                        if (commandData.EditAreaCopied)
+                        {
+                            List<CPDFCopyEditArea> copyList = editPage.GetCopyEditAreaList();
+                            commandData.CopyArea = copyList[copyList.Count - 1];
+                            commandData.EditPage = editPage;
+                            lastPDFEditArgsList.Add(commandData);
+                        }
+                    }
+                    else if (currentTextArea != null)
                     {
                         editType = CPDFEditType.EditText;
-                        CPDFEditTextArea editTextArea = currentEditAreaObject.cPDFEditArea as CPDFEditTextArea;
+                        CPDFEditTextArea editTextArea = currentTextArea;
                         commandData.TextContent = editTextArea.SelectText;
-                        if (selectAllCharsForLine || string.IsNullOrEmpty(commandData.TextContent))
+                        if (currentEditAreaObject.cPDFEditArea.Type == CPDFEditType.EditText &&
+                            (selectAllCharsForLine || string.IsNullOrEmpty(commandData.TextContent)))
                         {
                             CPDFEditPage editPage = currentEditAreaObject.cPDFEditPage;
                             commandData.EditType = CPDFEditType.EditText;
@@ -448,6 +555,10 @@ namespace ComPDFKit.Tool
                                 commandData.EditPage = editPage;
                             }
                         }
+                        else if (string.IsNullOrEmpty(commandData.TextContent))
+                        {
+                            commandData.TextContent = editTextArea.GetAllChars();
+                        }
                         try
                         {
                             Clipboard.Clear();
@@ -458,7 +569,8 @@ namespace ComPDFKit.Tool
                         {
 
                         }
-                        commandData.PDFRect = DataConversionForWPF.CRectConversionForRect(currentEditAreaObject.cPDFEditArea.GetFrame());
+                        commandData.EditType = CPDFEditType.EditText;
+                        commandData.PDFRect = DataConversionForWPF.CRectConversionForRect(editTextArea.GetFrame());
                         lastPDFEditArgsList.Add(commandData);
                     }
 
@@ -571,6 +683,22 @@ namespace ComPDFKit.Tool
                                         lastPDFEditArgsList.Add(commandData);
                                     }
                                 }
+
+                                if (editAreaObject.cPDFEditArea.Type == CPDFEditType.EditAITable)
+                                {
+                                    editType = CPDFEditType.EditAITable;
+                                    CPDFEditPage editPage = editAreaObject.cPDFEditPage;
+                                    commandData.PDFRect = DataConversionForWPF.CRectConversionForRect(editAreaObject.cPDFEditArea.GetFrame());
+                                    commandData.EditAreaCopied = editPage.CopyEditArea(editAreaObject.cPDFEditArea);
+                                    commandData.EditType = CPDFEditType.EditAITable;
+                                    if (commandData.EditAreaCopied)
+                                    {
+                                        List<CPDFCopyEditArea> copyList = editPage.GetCopyEditAreaList();
+                                        commandData.CopyArea = copyList[copyList.Count - 1];
+                                        commandData.EditPage = editPage;
+                                        lastPDFEditArgsList.Add(commandData);
+                                    }
+                                }
                             }
                         } 
                     }
@@ -588,44 +716,69 @@ namespace ComPDFKit.Tool
             bool needsRenderFrame = true;
             if (currentEditAreaObject != null)
             {
+                // 删成功后 currentEditAreaObject 会被置空（它指向的 SDK 对象已经没了），
+                // 所以先把要用的东西取成快照，后面一律用快照。
+                EditAreaObject targetAreaObject = currentEditAreaObject;
+                CPDFEditType targetType = targetAreaObject.cPDFEditArea.Type;
                 GroupHistory groupHistory = new GroupHistory();
                 PDFEditHistory editHistory = new PDFEditHistory();
-                editHistory.EditPage = currentEditAreaObject.cPDFEditPage;
-                editHistory.PageIndex = currentEditAreaObject.PageIndex;
+                editHistory.EditPage = targetAreaObject.cPDFEditPage;
+                editHistory.PageIndex = targetAreaObject.PageIndex;
                 groupHistory.Histories.Add(editHistory);
-                if (currentEditAreaObject.cPDFEditArea.Type == CPDFEditType.EditText)
+                CPDFEditTextArea currentTextArea = GetTextArea(targetAreaObject);
+                // 整块删除只影响这一块占的位置，记下它删之前的范围就够打一次局部补丁了。
+                // 范围为空表示这次没整块删（只删了选中的字符）。
+                Rect deletedAreaRect = Rect.Empty;
+                bool deleteWholeTable = targetType == CPDFEditType.EditAITable &&
+                                            targetAreaObject.ControlType != PointControlType.Body;
+                if (deleteWholeTable)
+                {
+                    editType = CPDFEditType.EditAITable;
+                    deletedAreaRect = GetEditAreaPdfRect(targetAreaObject.cPDFEditArea);
+                    RemoveTableBlock();
+                }
+                else if (currentTextArea != null)
                 {
                     editType = CPDFEditType.EditText;
-                    CPDFEditTextArea editTextArea = currentEditAreaObject.cPDFEditArea as CPDFEditTextArea;
+                    CPDFEditTextArea editTextArea = currentTextArea;
                     string selectContent = editTextArea.SelectText;
-                    if (!selectAllCharsForLine)
+                    if (!selectAllCharsForLine || targetType == CPDFEditType.EditAITable)
                     {
                         DeleteChars();
                         needsRenderFrame = false;
                     }
                     else
                     {
+                        deletedAreaRect = GetEditAreaPdfRect(targetAreaObject.cPDFEditArea);
                         RemoveTextBlock();
                     }
                 }
-
-                if (currentEditAreaObject.cPDFEditArea.Type == CPDFEditType.EditImage)
+                else if (targetType == CPDFEditType.EditImage)
                 {
                     editType = CPDFEditType.EditImage;
+                    deletedAreaRect = GetEditAreaPdfRect(targetAreaObject.cPDFEditArea);
                     RemoveImageBlock();
                 }
-
-                if (currentEditAreaObject.cPDFEditArea.Type == CPDFEditType.EditPath)
+                else if (targetType == CPDFEditType.EditPath)
                 {
                     editType = CPDFEditType.EditPath;
+                    deletedAreaRect = GetEditAreaPdfRect(targetAreaObject.cPDFEditArea);
                     RemovePathBlock();
                 }
 
                 if (PDFViewer != null && PDFViewer.UndoManager != null)
                 {
+                    // 撤销这次删除时块会回到原位，那块区域要重画。
+                    editHistory.AddAffectedRect(deletedAreaRect);
                     PDFViewer.UndoManager.AddHistory(groupHistory);
+                    if (!deletedAreaRect.IsEmpty
+                        && UpdateEditAreaRender(targetAreaObject, deletedAreaRect))
+                    {
+                        needsRenderFrame = false;
+                    }
+
                     if (needsRenderFrame)
-                        PDFViewer.UpdateRenderFrame(currentEditAreaObject.PageIndex);
+                        PDFViewer.UpdateRenderFrame(targetAreaObject.PageIndex);
                 }
             }
             else
@@ -650,6 +803,8 @@ namespace ComPDFKit.Tool
                             PDFEditHistory editHistory = new PDFEditHistory();
                             editHistory.EditPage = editareaobject.cPDFEditPage;
                             editHistory.PageIndex = editareaobject.PageIndex;
+                            // 删之前记范围，撤销时块回到这里。
+                            editHistory.AddAffectedRect(GetEditAreaPdfRect(editareaobject.cPDFEditArea));
                             groupHistory.Histories.Add(editHistory);
                             if (editareaobject.cPDFEditArea.Type == CPDFEditType.EditText)
                             {
@@ -670,6 +825,12 @@ namespace ComPDFKit.Tool
                                 editType = CPDFEditType.EditPath;
                                 RemovePathBlock(editareaobject);
                             }
+
+                            if (editareaobject.cPDFEditArea.Type == CPDFEditType.EditAITable)
+                            {
+                                editType = CPDFEditType.EditAITable;
+                                RemoveTableBlock(editareaobject);
+                            }
                         }
 
                         if (PDFViewer != null && PDFViewer.UndoManager != null)
@@ -686,7 +847,10 @@ namespace ComPDFKit.Tool
             }
         }
 
-        private void PastePDFEditData(out CPDFEditType editType, bool pasteMatchStyle = true)
+        /// <returns>
+        /// True 表示新增内容已经以局部补丁的方式补进页面纹理，调用方不必再整页刷新。
+        /// </returns>
+        private bool PastePDFEditData(out CPDFEditType editType, bool pasteMatchStyle = true)
         {
             editType = CPDFEditType.None;
             double left = 0;
@@ -794,6 +958,13 @@ namespace ComPDFKit.Tool
 
             #endregion
 
+            if (!CanEditTargetPage(pageIndex, true)) return false;
+            // 粘贴产生的编辑区都追加在列表末尾，记下粘贴前的数量，结束时就能圈出新增的那些，
+            // 用它们的并集打一次局部补丁，而不是整页重渲。
+            CPDFPage patchPage = PDFViewer.GetDocument()?.PageAtIndex(pageIndex);
+            CPDFEditPage patchEditPage = patchPage != null && patchPage.IsValid() ? patchPage.GetEditPage() : null;
+            int editAreaCountBeforePaste = patchEditPage != null ? patchEditPage.GetEditAreaList().Count : -1;
+
             foreach (PDFEditCommandData commandData in lastPDFEditArgsList)
             {
                 GroupHistory groupHistory = new GroupHistory();
@@ -809,12 +980,13 @@ namespace ComPDFKit.Tool
                     editType = CPDFEditType.EditText;
                     if (pasteMatchStyle && commandData.EditAreaCopied)
                     {
-                        commandData.CopyArea?.PasteEditArea(editPage, new CPoint((float)offsetRect.Left, (float)offsetRect.Top));
+                        CPDFEditArea pastedArea = commandData.CopyArea?.PasteEditArea(editPage, new CPoint((float)offsetRect.Left, (float)offsetRect.Top));
                         if (editPage.CanUndo())
                         {
                             PDFEditHistory editHistory = new PDFEditHistory();
                             editHistory.EditPage = editPage;
                             editHistory.PageIndex = pageIndex;
+                            RecordPastedEditRect(editHistory, offsetRect, pastedArea);
                             groupHistory.Histories.Add(editHistory);
 
                             CPDFViewer pdfViewer = GetCPDFViewer();
@@ -832,9 +1004,10 @@ namespace ComPDFKit.Tool
                         if (!string.IsNullOrEmpty(commandData.TextContent))
                         {
                             EditAreaObject editAreaObject = GetHitTestAreaObject(hoverPoint);
-                            if (editAreaObject != null && editAreaObject.cPDFEditArea is CPDFEditTextArea)
+                            CPDFEditTextArea textArea = GetTextArea(editAreaObject);
+                            if (textArea != null)
                             {
-                                CPDFEditTextArea TextArea = editAreaObject.cPDFEditArea as CPDFEditTextArea;
+                                CPDFEditTextArea TextArea = textArea;
                                 if (TextArea.SelectLineRects.Count > 0)
                                 {
                                     TextArea.DeleteChars();
@@ -844,9 +1017,13 @@ namespace ComPDFKit.Tool
                                     deleteHistory.PageIndex = pageIndex;
                                     groupHistory.Histories.Add(deleteHistory);
                                 }
+                                Rect textAreaRectBefore = GetEditAreaPdfRect(TextArea);
                                 TextArea.InsertText(commandData.TextContent);
                                 editHistory.EditPage = editPage;
                                 editHistory.PageIndex = pageIndex;
+                                // 插入文字会撑大块，插入前后的范围都要重画。
+                                editHistory.AddAffectedRect(textAreaRectBefore);
+                                editHistory.AddAffectedRect(GetEditAreaPdfRect(TextArea));
                                 groupHistory.Histories.Add(editHistory);
                                 CPDFViewer pdfViewer = GetCPDFViewer();
                                 if (pdfViewer != null && pdfViewer.UndoManager != null)
@@ -868,8 +1045,12 @@ namespace ComPDFKit.Tool
                                     {
                                         editHistory.EditPage = editPage;
                                         editHistory.PageIndex = pageIndex;
+                                        editHistory.AddAffectedRect(GetEditAreaPdfRect(editArea));
                                         groupHistory.Histories.Add(editHistory);
                                     }
+
+                                    // 创建时给的只是初值，文字插完才是块的实际范围。
+                                    createHistory.AddAffectedRect(GetEditAreaPdfRect(editArea));
                                     SelectedEditAreaForIndex(pageIndex, editPage.GetEditAreaList().Count - 1, false);
                                 }
 
@@ -889,9 +1070,10 @@ namespace ComPDFKit.Tool
                     PDFEditHistory editHistory = new PDFEditHistory();
                     if (commandData.EditAreaCopied)
                     {
-                        commandData.CopyArea?.PasteEditArea(editPage, new CPoint((float)offsetRect.Left, (float)offsetRect.Top));
+                        CPDFEditArea pastedArea = commandData.CopyArea?.PasteEditArea(editPage, new CPoint((float)offsetRect.Left, (float)offsetRect.Top));
                         editHistory.EditPage = editPage;
                         editHistory.PageIndex = pageIndex;
+                        RecordPastedEditRect(editHistory, offsetRect, pastedArea);
                         CPDFViewer pdfViewer = GetCPDFViewer();
                         if (pdfViewer != null && pdfViewer.UndoManager != null)
                         {
@@ -944,9 +1126,30 @@ namespace ComPDFKit.Tool
                     PDFEditHistory editHistory = new PDFEditHistory();
                     if (commandData.EditAreaCopied)
                     {
-                        commandData.CopyArea?.PasteEditArea(editPage, new CPoint((float)offsetRect.Left, (float)offsetRect.Top));
+                        CPDFEditArea pastedArea = commandData.CopyArea?.PasteEditArea(editPage, new CPoint((float)offsetRect.Left, (float)offsetRect.Top));
                         editHistory.EditPage = editPage;
                         editHistory.PageIndex = pageIndex;
+                        RecordPastedEditRect(editHistory, offsetRect, pastedArea);
+                        CPDFViewer pdfViewer = GetCPDFViewer();
+                        if (pdfViewer != null && pdfViewer.UndoManager != null)
+                        {
+                            pdfViewer.UndoManager.AddHistory(editHistory);
+                        }
+
+                        SelectedEditAreaForIndex(pageIndex, editPage.GetEditAreaList().Count - 1, false);
+                    }
+                }
+
+                if (commandData.EditType == CPDFEditType.EditAITable)
+                {
+                    editType = CPDFEditType.EditAITable;
+                    PDFEditHistory editHistory = new PDFEditHistory();
+                    if (commandData.EditAreaCopied)
+                    {
+                        CPDFEditArea pastedArea = commandData.CopyArea?.PasteEditArea(editPage, new CPoint((float)offsetRect.Left, (float)offsetRect.Top));
+                        editHistory.EditPage = editPage;
+                        editHistory.PageIndex = pageIndex;
+                        RecordPastedEditRect(editHistory, offsetRect, pastedArea);
                         CPDFViewer pdfViewer = GetCPDFViewer();
                         if (pdfViewer != null && pdfViewer.UndoManager != null)
                         {
@@ -958,6 +1161,108 @@ namespace ComPDFKit.Tool
                 }
 
             }
+
+            RegisterPastedPathAreas(patchEditPage, editAreaCountBeforePaste);
+            return TryPatchPastedEditAreas(pageIndex, patchEditPage, editAreaCountBeforePaste);
+        }
+
+        /// <summary>
+        /// 记下这次粘贴影响到的 PDF 区域，撤销/重做时按它打局部补丁。
+        /// </summary>
+        /// <remarks>
+        /// 落点尺寸不一定等于源块：一行的文字块粘到更窄的位置会排成两行，只按源块范围记，
+        /// 撤销时第二行的文字就会留在页面上。所以要并上粘贴后的实际范围。
+        /// </remarks>
+        private static void RecordPastedEditRect(PDFEditHistory editHistory, Rect offsetRect,
+            CPDFEditArea pastedArea)
+        {
+            editHistory.AddAffectedRect(offsetRect);
+            editHistory.AddAffectedRect(GetEditAreaPdfRect(pastedArea));
+        }
+
+        /// <summary>
+        /// 把本次粘贴新增的路径编辑区登记进 cachePathList。
+        /// </summary>
+        /// <remarks>
+        /// 路径只有被点中过才会进 cachePathList，SetEditTextRect 也只为里面的路径建编辑框。
+        /// 粘贴出来的新路径没人点过，不登记就没有编辑框，选中态自然落不到新块上。
+        /// </remarks>
+        private void RegisterPastedPathAreas(CPDFEditPage editPage, int editAreaCountBeforePaste)
+        {
+            if (editPage == null || !editPage.IsValid() || editAreaCountBeforePaste < 0)
+                return;
+
+            List<CPDFEditArea> editAreas = editPage.GetEditAreaList();
+            if (editAreas == null)
+                return;
+
+            List<CPDFEditPathArea> pastedPathAreas = new List<CPDFEditPathArea>();
+            for (int index = editAreaCountBeforePaste; index < editAreas.Count; index++)
+            {
+                if (editAreas[index] is CPDFEditPathArea pathArea)
+                {
+                    pastedPathAreas.Add(pathArea);
+                }
+            }
+
+            if (pastedPathAreas.Count == 0)
+                return;
+
+            // 复制源那条路径还留在 cachePathList 里，不清就会和新路径一起顶着编辑框。
+            // 粘贴后焦点只属于新路径，所以整表换成本次粘贴出来的这些。
+            cachePathList.Clear();
+            cachePathList.AddRange(pastedPathAreas);
+        }
+
+        /// <summary>
+        /// 把本次粘贴新增的编辑区合成一个补丁范围，交给 Direct2D 局部更新页面纹理。
+        /// </summary>
+        /// <returns>false 表示没有可补的范围，或补丁未被接受，调用方要整页刷新兜底。</returns>
+        private bool TryPatchPastedEditAreas(int pageIndex, CPDFEditPage editPage, int editAreaCountBeforePaste)
+        {
+            if (editPage == null || !editPage.IsValid() || editAreaCountBeforePaste < 0)
+                return false;
+
+            List<CPDFEditArea> editAreas = editPage.GetEditAreaList();
+            if (editAreas == null || editAreas.Count <= editAreaCountBeforePaste)
+                return false;
+
+            bool hasPatchRect = false;
+            Rect patchRect = Rect.Empty;
+            for (int index = editAreaCountBeforePaste; index < editAreas.Count; index++)
+            {
+                if (editAreas[index] == null)
+                    continue;
+
+                Rect editRect = DataConversionForWPF.CRectConversionForRect(editAreas[index].GetFrame());
+                if (editRect.Width <= 0 || editRect.Height <= 0)
+                    continue;
+
+                if (!hasPatchRect)
+                {
+                    patchRect = editRect;
+                    hasPatchRect = true;
+                }
+                else
+                {
+                    patchRect.Union(editRect);
+                }
+            }
+
+            if (!hasPatchRect || !PDFViewer.TryPatchEditPageCache(pageIndex, patchRect))
+                return false;
+
+            // 局部补丁只重渲像素。原来的整页刷新还顺带做两件事，这里要自己补上：让
+            // SetEditTextRect 从 GetEditAreaList() 重新取一遍编辑区（否则字典里留着粘贴前的
+            // 包装对象），以及把选中框画到新块上——PastePDFEditData 已经把 selectedEdit*Index
+            // 指向了新增的区域，但重建会清掉 lastSelectedRect，不补这一步粘贴完就没有选中态。
+            SetEditTextRect(PDFViewer.CurrentRenderFrame);
+            if (selectedEditPageIndex != -1 && selectedEditAreaIndex != -1)
+            {
+                DrawSelectedEditAreaForIndex();
+            }
+
+            return true;
         }
 
         private void SelectAllPDFEditData(out CPDFEditType editType)
@@ -965,13 +1270,13 @@ namespace ComPDFKit.Tool
             editType = CPDFEditType.None;
             if (currentEditAreaObject != null && currentEditAreaObject.cPDFEditPage != null)
             {
-                CPDFEditTextArea textArea = currentEditAreaObject.cPDFEditArea as CPDFEditTextArea;
+                CPDFEditTextArea textArea = GetTextArea(currentEditAreaObject);
                 if (textArea == null)
                     return;
 
                 textArea.SelectAllChars();
                 editType = CPDFEditType.EditText;
-                PDFViewer.UpdateRenderFrame(currentEditAreaObject.PageIndex);
+                DrawCaretVisualArea(textArea, false);
             }
         }
 
@@ -1617,6 +1922,45 @@ namespace ComPDFKit.Tool
                         break;
 
                     case C_ANNOTATION_TYPE.C_ANNOTATION_POLYLINE:
+                        {
+                            var polylineParam = item as PolyLineMeasureParam;
+                            if (polylineParam?.SavePoints == null || polylineParam.SavePoints.Count < 2)
+                            {
+                                continue;
+                            }
+
+                            int index = item.PageIndex;
+                            CRect sourceRect = item.ClientRect;
+                            float offsetX = 25;
+                            float offsetY = 25;
+                            if (!point.Equals(new Point(-1, -1)))
+                            {
+                                PDFViewer.GetPointPageInfo(point, out index, out _, out Rect pageBound);
+                                Point zoomPoint = new Point((point.X - pageBound.X) / currentZoom, (point.Y - pageBound.Y) / currentZoom);
+                                Point pdfPoint = DpiHelper.StandardPointToPDFPoint(zoomPoint);
+                                offsetX = (float)(pdfPoint.X - sourceRect.width() / 2) - sourceRect.left;
+                                offsetY = (float)(pdfPoint.Y - sourceRect.height() / 2) - sourceRect.top;
+                            }
+
+                            CPDFDocument cPDFDocument = PDFViewer.GetDocument();
+                            CPDFPage cPDFPage = cPDFDocument.PageAtIndex(index);
+                            var polylineAnnot = cPDFPage?.CreateAnnot(item.CurrentType) as CPDFPolylineAnnotation;
+                            if (polylineAnnot == null)
+                            {
+                                continue;
+                            }
+
+                            polylineAnnot.SetPoints(polylineParam.SavePoints.ConvertAll(vertex => new CPoint(vertex.x + offsetX, vertex.y + offsetY)));
+                            polylineAnnot.SetRect(new CRect(sourceRect.left + offsetX, sourceRect.bottom + offsetY,
+                                sourceRect.right + offsetX, sourceRect.top + offsetY));
+                            CreateDefaultAnnot(polylineAnnot, item.CurrentType, polylineParam);
+                            polylineAnnot.UpdateAp();
+                            annotHistory = new PolyLineMeasureAnnotHistory
+                            {
+                                PDFDoc = cPDFDocument,
+                                CurrentParam = ParamConverter.AnnotConverter(cPDFDocument, polylineAnnot),
+                            };
+                        }
                         break;
                     case C_ANNOTATION_TYPE.C_ANNOTATION_STAMP:
                         {
@@ -1748,6 +2092,50 @@ namespace ComPDFKit.Tool
                     case C_ANNOTATION_TYPE.C_ANNOTATION_POPUP:
                         break;
                     case C_ANNOTATION_TYPE.C_ANNOTATION_FILEATTACHMENT:
+                        {
+                            // The copied parameters carry the embedded file's content, so the copy
+                            // embeds the same file even if the original has been deleted since (cut).
+                            CPDFDocument cPDFDocument = PDFViewer.GetDocument();
+                            Rect rect;
+                            annotHistory = new FileAttachmentAnnotHistory();
+                            annotHistory.PDFDoc = cPDFDocument;
+                            int index = -1;
+                            if (point.Equals(new Point(-1, -1)))
+                            {
+                                index = item.PageIndex;
+                                rect = new Rect(
+                                    (item.ClientRect.left + 25),
+                                    (item.ClientRect.top + 25),
+                                    item.ClientRect.width(),
+                                    item.ClientRect.height()
+                                );
+                            }
+                            else
+                            {
+                                PDFViewer.GetPointPageInfo(point, out index, out Rect paintRect, out var pageBound);
+                                CRect cRect = item.ClientRect;
+                                Point zoomPoint = new Point((point.X - pageBound.X) / currentZoom, (point.Y - pageBound.Y) / currentZoom);
+                                Point pdfPoint = DpiHelper.StandardPointToPDFPoint(zoomPoint);
+                                rect = new Rect(
+                                    (pdfPoint.X - cRect.width() / 2),
+                                    (pdfPoint.Y - cRect.height() / 2),
+                                    cRect.width(),
+                                    cRect.height()
+                                );
+                            }
+
+                            CPDFPage cPDFPage = cPDFDocument.PageAtIndex(index);
+                            if (cPDFPage == null)
+                                return;
+
+                            CPDFAnnotation cPDFAnnotation = cPDFPage.CreateAnnot(item.CurrentType);
+                            CreateDefaultAnnot(cPDFAnnotation, item.CurrentType, item);
+                            // After the defaults, which put an icon-sized rectangle at the origin.
+                            cPDFAnnotation.SetRect(DataConversionForWPF.RectConversionForCRect(rect));
+                            cPDFAnnotation.UpdateAp();
+                            AnnotParam annotParam = ParamConverter.AnnotConverter(cPDFDocument, cPDFAnnotation);
+                            (annotHistory as FileAttachmentAnnotHistory).CurrentParam = annotParam;
+                        }
                         break;
                     case C_ANNOTATION_TYPE.C_ANNOTATION_WIDGET:
                         {

@@ -18,6 +18,12 @@ namespace ComPDFKit.Tool.Help
     {
         public static List<TextDrawRect> GetSelectTextRect(CPDFDocument document, int pageIndex, Point startPoint, Point endPoint, Point tolerance)
         {
+            // CPDFNative serialises on the document and the lock is native, so a UI-thread call
+            // made while a background operation holds it blocks for the whole operation -
+            // EndAllEditPages runs for seconds. DocumentBusyRegistry is how that is announced.
+            if (ComPDFKitViewer.Helper.DocumentBusyRegistry.IsBusy(document))
+                return new List<TextDrawRect>();
+
             CPDFPage page = document.PageAtIndex(pageIndex);
             if (page != null)
             {
@@ -42,6 +48,12 @@ namespace ComPDFKit.Tool.Help
      
         public static string GetSelectText(CPDFDocument document, int pageIndex, Point startPoint, Point endPoint,Point tolerance)
         {
+            // CPDFNative serialises on the document and the lock is native, so a UI-thread call
+            // made while a background operation holds it blocks for the whole operation -
+            // EndAllEditPages runs for seconds. DocumentBusyRegistry is how that is announced.
+            if (ComPDFKitViewer.Helper.DocumentBusyRegistry.IsBusy(document))
+                return string.Empty;
+
             if (document != null)
             {
                 CPDFPage page = document.PageAtIndex(pageIndex);
@@ -63,6 +75,12 @@ namespace ComPDFKit.Tool.Help
 
         public static string GetDoubleClickText(CPDFDocument document, int pageIndex, Point startPoint, ref Rect uiRect)
         {
+            // CPDFNative serialises on the document and the lock is native, so a UI-thread call
+            // made while a background operation holds it blocks for the whole operation -
+            // EndAllEditPages runs for seconds. DocumentBusyRegistry is how that is announced.
+            if (ComPDFKitViewer.Helper.DocumentBusyRegistry.IsBusy(document))
+                return string.Empty;
+
             CPDFPage page = document.PageAtIndex(pageIndex);
             if (page != null)
             {
@@ -101,6 +119,12 @@ namespace ComPDFKit.Tool.Help
         {
 
             if (document==null)
+            {
+                return false;
+            }
+
+            // The native lock is invisible to managed code; the holder announces itself here.
+            if (ComPDFKitViewer.Helper.DocumentBusyRegistry.IsBusy(document))
             {
                 return false;
             }

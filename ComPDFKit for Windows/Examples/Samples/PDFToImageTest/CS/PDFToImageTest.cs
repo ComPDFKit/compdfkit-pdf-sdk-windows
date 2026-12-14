@@ -62,11 +62,10 @@ namespace PDFToImageTest
             {
                 CPDFPage pdfPage = document.PageAtIndex(i, true);
                 ComPDFKit.Import.CSize pageSize = document.GetPageSize(0);
-                ComPDFKit.Import.CRect pageRect = new ComPDFKit.Import.CRect(0, 0, (int)(pageSize.width / 72.0 * 96), (int)(pageSize.height / 72.0 * 96));
+                ComPDFKit.Import.CRect pageRect = new ComPDFKit.Import.CRect(0, (int)(pageSize.height / 72.0 * 96), (int)(pageSize.width / 72.0 * 96), 0);
                 
                 int size = (int)(pageRect.width() * pageRect.height() * (96 / 72.0) * (96 / 72.0) * 4);
                 byte[] bmpData = new byte[size];
-                // TODO: Need to repair CRect.Height
                 pdfPage.RenderPageBitmapWithMatrix((float)(96 / 72.0), pageRect, 0xFFFFFFFF, bmpData, 0, true);
 
                 WriteableBitmap writeableBitmap = new WriteableBitmap((int)pageRect.width(), (int)pageRect.height(), 96, 96, PixelFormats.Bgra32, null);

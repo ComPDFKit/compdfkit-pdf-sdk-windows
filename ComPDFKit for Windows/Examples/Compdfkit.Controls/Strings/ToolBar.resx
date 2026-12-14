@@ -66,6 +66,12 @@
     <data name="Tooltip_Audio" xml:space="preserve">
         <value>Audio</value>
     </data>
+    <data name="Tooltip_FileAttachment" xml:space="preserve">
+        <value>File Attachment</value>
+    </data>
+    <data name="Tooltip_PolyLine" xml:space="preserve">
+        <value>Polyline</value>
+    </data>
     <data name="Button_TextField" xml:space="preserve">
         <value>Text Field</value>
     </data>

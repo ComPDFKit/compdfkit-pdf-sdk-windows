@@ -64,7 +64,7 @@ namespace PDFToImageTest
                 CPDFPage pdfPage = document.PageAtIndex(i, true);
                 CSize pageSize = document.GetPageSize(0);
                 CRect pageRect = new CRect(0, (int)(pageSize.height / 72.0 * 96), (int)(pageSize.width / 72.0 * 96), 0);
-                byte[] bmpData = new byte[(int)(pageRect.width() * pageRect.width() * (96 / 72.0) * (96 / 72.0) * 4)];
+                byte[] bmpData = new byte[(int)(pageRect.width() * pageRect.height() * (96 / 72.0) * (96 / 72.0) * 4)];
                 pdfPage.RenderPageBitmapWithMatrix((float)(96 / 72.0), pageRect, 0xFFFFFFFF, bmpData, 0, true);
 
                 WriteableBitmap writeableBitmap = new WriteableBitmap((int)pageRect.width(), (int)pageRect.height(), 96, 96, PixelFormats.Bgra32, null);

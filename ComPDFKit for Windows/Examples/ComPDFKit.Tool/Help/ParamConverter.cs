@@ -7,7 +7,7 @@ using ComPDFKit.PDFDocument.Action;
 using ComPDFKit.PDFPage;
 using ComPDFKit.PDFPage.Edit;
 using ComPDFKit.Tool.SettingParam;
-using ComPDFKit.Tool.UndoManger;
+using ComPDFKit.Tool.UndoManager;
 using ComPDFKit.Viewer.Helper;
 using ComPDFKitViewer.Helper;
 using ComPDFKitViewer;
@@ -110,6 +110,7 @@ namespace ComPDFKit.Tool.Help
                 case C_ANNOTATION_TYPE.C_ANNOTATION_POPUP:
                     break;
                 case C_ANNOTATION_TYPE.C_ANNOTATION_FILEATTACHMENT:
+                    annotHistory = new FileAttachmentAnnotHistory();
                     break;
                 case C_ANNOTATION_TYPE.C_ANNOTATION_SOUND:
                     annotHistory = new SoundAnnotHistory();
@@ -983,6 +984,15 @@ namespace ComPDFKit.Tool.Help
                         }
                     }
                     break;
+                case C_ANNOTATION_TYPE.C_ANNOTATION_FILEATTACHMENT:
+                    {
+                        CPDFFileAttachmentAnnotation attachmentAnnot = pdfAnnot as CPDFFileAttachmentAnnotation;
+                        if (attachmentAnnot != null)
+                        {
+                            return GetFileAttachmentParam(attachmentAnnot);
+                        }
+                    }
+                    break;
                 case C_ANNOTATION_TYPE.C_ANNOTATION_REDACT:
                     {
                         CPDFRedactAnnotation redactAnnot= pdfAnnot as CPDFRedactAnnotation;
@@ -995,9 +1005,24 @@ namespace ComPDFKit.Tool.Help
                 case C_ANNOTATION_TYPE.C_ANNOTATION_POLYLINE:
                     {
                         CPDFPolylineAnnotation polylineAnnot= pdfAnnot as CPDFPolylineAnnotation;
-                        if (polylineAnnot!=null && polylineAnnot.IsMeasured())
+                        if (polylineAnnot != null)
                         {
-                            return GetPolyLineMeasureParam(polylineAnnot);
+                            if (polylineAnnot.IsMeasured())
+                            {
+                                return GetPolyLineMeasureParam(polylineAnnot);
+                            }
+                            // A plain polyline annotation, created from the annotation toolbar.
+                            AnnotParam plainParam = GetPolylineParam(polylineAnnot);
+                            if (plainParam is PolyLineMeasureParam plainPolyline)
+                            {
+                                plainPolyline.IsMeasure = false;
+                                // Undo compares and reads LineDash, so keep it non-null for a solid line.
+                                if (plainPolyline.LineDash == null)
+                                {
+                                    plainPolyline.LineDash = new float[0];
+                                }
+                            }
+                            return plainParam;
                         }
                     }
                     break;
@@ -1766,6 +1791,28 @@ namespace ComPDFKit.Tool.Help
             GetAnnotCommonParam(stampAnnot, soundParam);
 
             return soundParam;
+        }
+
+        internal static FileAttachmentParam GetFileAttachmentParam(CPDFFileAttachmentAnnotation attachmentAnnot)
+        {
+            if (attachmentAnnot == null || attachmentAnnot.IsValid() == false)
+            {
+                return null;
+            }
+
+            FileAttachmentParam attachmentParam = new FileAttachmentParam();
+            GetAnnotCommonParam(attachmentAnnot, attachmentParam);
+            attachmentParam.IconName = attachmentAnnot.GetIconName();
+            if (attachmentAnnot.HasFile())
+            {
+                attachmentParam.FileName = attachmentAnnot.GetFileName();
+                attachmentParam.FileDescription = attachmentAnnot.GetFileDescription();
+                // Read back here because undoing a delete has to embed the file again and an
+                // annotation loaded from a PDF has no source path to take it from.
+                attachmentParam.FileData = attachmentAnnot.GetFileData();
+            }
+
+            return attachmentParam;
         }
 
         internal static RedactParam GetRedactParam(CPDFRedactAnnotation redactAnnot)

@@ -1,4 +1,4 @@
-using System.Windows.Controls;
+﻿using System.Windows.Controls;
 using ComPDFKit.Controls.Data;
 using System;
 using System.ComponentModel;
@@ -15,6 +15,7 @@ using ComPDFKit.Controls.Helper;
 using ComPDFKit.PDFAnnotation.Form;
 using ComPDFKit.PDFAnnotation;
 using ComPDFKit.Tool;
+using ComPDFKit.Tool.SettingParam;
 using ComPDFKit.PDFPage;
 using ComPDFKitViewer.Widget;
 using ComPDFKit.Tool.Help;
@@ -98,10 +99,10 @@ namespace ComPDFKit.Controls.PDFControl
             {
                     CPDFAnnotationType.Highlight, CPDFAnnotationType.Underline, CPDFAnnotationType.Strikeout,
                     CPDFAnnotationType.Squiggly, CPDFAnnotationType.Freehand, CPDFAnnotationType.FreeText,
-                    CPDFAnnotationType.Note, CPDFAnnotationType.Circle, CPDFAnnotationType.Square, CPDFAnnotationType.Polygon,
+                    CPDFAnnotationType.Note, CPDFAnnotationType.Circle, CPDFAnnotationType.Square, CPDFAnnotationType.Polygon, CPDFAnnotationType.PolyLine,
                     CPDFAnnotationType.Arrow, CPDFAnnotationType.Line, CPDFAnnotationType.Image,
                     CPDFAnnotationType.Stamp, CPDFAnnotationType.Signature, CPDFAnnotationType.Link,
-                    CPDFAnnotationType.Audio
+                    CPDFAnnotationType.Audio, CPDFAnnotationType.FileAttachment
             };
             AnnotationBarControl.InitAnnotationBar(annotationProperties);
 
@@ -234,6 +235,8 @@ baseWidget.GetAnnotData().Annot);
             PDFViewControl.PDFViewTool.GetCPDFViewer().UndoManager.PropertyChanged += UndoManager_PropertyChanged; 
             PDFViewControl.MouseLeftButtonUpHandler -= PDFToolManager_MouseLeftButtonUpHandler;
             PDFViewControl.MouseLeftButtonUpHandler += PDFToolManager_MouseLeftButtonUpHandler;
+            PDFViewControl.StickyNoteContentChangedHandler -= PDFViewControl_StickyNoteContentChangedHandler;
+            PDFViewControl.StickyNoteContentChangedHandler += PDFViewControl_StickyNoteContentChangedHandler;
             PDFViewControl.PDFViewTool.AnnotChanged -= PDFViewTool_AnnotChanged;
             PDFViewControl.PDFViewTool.AnnotChanged += PDFViewTool_AnnotChanged;
 
@@ -247,6 +250,15 @@ baseWidget.GetAnnotData().Annot);
         }
 
         private void PDFViewTool_AnnotChanged(object sender, object e)
+        {
+            OnAnnotEditHandler?.Invoke(this, EventArgs.Empty);
+        }
+
+        /// <summary>
+        /// 便签的内容是弹出框关闭时才落到注释上的，创建那一刻的通知里内容还是空的，
+        /// 所以要在这里再刷一次注释列表。
+        /// </summary>
+        private void PDFViewControl_StickyNoteContentChangedHandler(object sender, AnnotParam e)
         {
             OnAnnotEditHandler?.Invoke(this, EventArgs.Empty);
         }
@@ -295,11 +307,100 @@ baseWidget.GetAnnotData().Annot);
             menu.Items.Add(new MenuItem() { Header = LanguageHelper.CommonManager.GetString("Menu_Copy"), Command = ApplicationCommands.Copy, CommandTarget = (UIElement)sender });
         }
 
+        /// <summary>
+        /// File types Windows runs rather than opens. A PDF can carry any file, so opening one of
+        /// these from an attachment is running code from the document; ask first.
+        /// </summary>
+        private static readonly HashSet<string> RiskyAttachmentExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ".exe", ".com", ".scr", ".pif", ".bat", ".cmd", ".ps1", ".vbs", ".vbe", ".js", ".jse",
+            ".wsf", ".wsh", ".msi", ".msp", ".hta", ".jar", ".lnk", ".reg", ".cpl", ".dll"
+        };
+
+        private void OpenAttachment(CPDFFileAttachmentAnnotation attachment)
+        {
+            if (attachment == null || !attachment.IsValid() || !attachment.HasFile())
+            {
+                return;
+            }
+
+            string fileName = FileAttachmentParam.ToSafeFileName(attachment.GetFileName());
+
+            if (RiskyAttachmentExtensions.Contains(Path.GetExtension(fileName))
+                && MessageBox.Show(LanguageHelper.CommonManager.GetString("Msg_OpenRiskyAttachment"), fileName,
+                    MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            {
+                return;
+            }
+
+            try
+            {
+                // A folder of its own per open, so two attachments with the same name do not
+                // overwrite each other while both are open.
+                string folder = Path.Combine(Path.GetTempPath(), "ComPDFKitAttachments", Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(folder);
+                string path = Path.Combine(folder, fileName);
+                if (attachment.SaveFile(path) && File.Exists(path))
+                {
+                    Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex.Message, fileName, MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void SaveAttachmentAs(CPDFFileAttachmentAnnotation attachment)
+        {
+            if (attachment == null || !attachment.IsValid() || !attachment.HasFile())
+            {
+                return;
+            }
+
+            string fileName = FileAttachmentParam.ToSafeFileName(attachment.GetFileName());
+            Microsoft.Win32.SaveFileDialog dialog = new Microsoft.Win32.SaveFileDialog
+            {
+                FileName = fileName,
+                Filter = "All Files(*.*)|*.*"
+            };
+            if (dialog.ShowDialog() != true)
+            {
+                return;
+            }
+
+            if (!attachment.SaveFile(dialog.FileName))
+            {
+                MessageBox.Show(dialog.FileName, fileName, MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
         private void CreateAnnotContextMenu(object sender, ref ContextMenu menu, C_ANNOTATION_TYPE annotType)
         {
             switch (annotType)
             {
                 case C_ANNOTATION_TYPE.C_ANNOTATION_WIDGET:
+                    break;
+                case C_ANNOTATION_TYPE.C_ANNOTATION_FILEATTACHMENT:
+                    {
+                        CPDFFileAttachmentAnnotation attachment =
+                            (sender as CPDFViewerTool)?.GetCacheHitTestAnnot()?.GetAnnotData()?.Annot as CPDFFileAttachmentAnnotation;
+                        bool hasFile = attachment != null && attachment.IsValid() && attachment.HasFile();
+
+                        MenuItem openItem = new MenuItem() { Header = LanguageHelper.CommonManager.GetString("Menu_OpenAttachment"), IsEnabled = hasFile };
+                        openItem.Click += (s, args) => OpenAttachment(attachment);
+                        menu.Items.Add(openItem);
+
+                        MenuItem saveItem = new MenuItem() { Header = LanguageHelper.CommonManager.GetString("Menu_SaveAttachment"), IsEnabled = hasFile };
+                        saveItem.Click += (s, args) => SaveAttachmentAs(attachment);
+                        menu.Items.Add(saveItem);
+
+                        menu.Items.Add(new Separator());
+                        menu.Items.Add(new MenuItem() { Header = LanguageHelper.CommonManager.GetString("Menu_Delete"), Command = ApplicationCommands.Delete, CommandTarget = (UIElement)sender });
+                        menu.Items.Add(new MenuItem() { Header = LanguageHelper.CommonManager.GetString("Menu_Copy"), Command = ApplicationCommands.Copy, CommandTarget = (UIElement)sender });
+                        menu.Items.Add(new MenuItem() { Header = LanguageHelper.CommonManager.GetString("Menu_Cut"), Command = ApplicationCommands.Cut, CommandTarget = (UIElement)sender });
+                        menu.Items.Add(new MenuItem() { Header = LanguageHelper.CommonManager.GetString("Menu_Paste"), Command = ApplicationCommands.Paste, CommandTarget = (UIElement)sender });
+                    }
                     break;
                 case C_ANNOTATION_TYPE.C_ANNOTATION_SOUND:
                 case C_ANNOTATION_TYPE.C_ANNOTATION_MOVIE:
@@ -577,7 +678,8 @@ baseWidget.GetAnnotData().Annot);
         private void AnnotationBarControl_AnnotationPropertyChanged(object sender, CPDFAnnotationType e)
         {
             PDFAnnotationControl.LoadAnnotationPanel(e);
-            if (e != CPDFAnnotationType.Audio && e != CPDFAnnotationType.Image)
+            if (e != CPDFAnnotationType.Audio && e != CPDFAnnotationType.Image
+                && e != CPDFAnnotationType.FileAttachment)
             {
                 panelState.RightPanel = PanelState.RightPanelState.PropertyPanel;
             }

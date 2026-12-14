@@ -101,6 +101,8 @@
                     <CheckBox x:Name="chkMulti" IsChecked="{Binding IsMultiSelected}" Content="{Binding Converter={StaticResource PropertyPanelResourceConverter},ConverterParameter=Option_MultiSelect}" Click="chkMulti_Click"></CheckBox>
                     <CheckBox x:Name="chkEditPen" IsChecked="{Binding ShowBorder}" Content="{Binding Converter={StaticResource PropertyPanelResourceConverter},ConverterParameter=Option_ShowBorder}" Margin="0,10,0,0" Click="chkEditPen_Click"></CheckBox>
                     <CheckBox x:Name="chkRTLReadingOrder" Content="Arabic Reading Order (RTL)" Margin="0,10,0,0" Click="chkRTLReadingOrder_Click"></CheckBox>
+                    <CheckBox x:Name="chkAILayoutAnalysis" IsChecked="{Binding IsAILayoutAnalysisEnabled}" Content="{Binding Converter={StaticResource PropertyPanelResourceConverter},ConverterParameter=Option_AILayoutAnalysis}" Margin="0,10,0,0" Click="chkAILayoutAnalysis_Click"></CheckBox>
+                    <CheckBox x:Name="chkAITableRecognition" IsChecked="{Binding IsAITableRecognitionEnabled}" Content="{Binding Converter={StaticResource PropertyPanelResourceConverter},ConverterParameter=Option_AITableRecognition}" Margin="0,10,0,0" Click="chkAITableRecognition_Click"></CheckBox>
                 </StackPanel>
             </Grid>
         </Grid>

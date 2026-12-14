@@ -5,7 +5,7 @@ using ComPDFKit.PDFDocument;
 using ComPDFKit.PDFPage;
 using ComPDFKit.Tool.Help;
 using ComPDFKit.Tool.SettingParam;
-using ComPDFKit.Tool.UndoManger;
+using ComPDFKit.Tool.UndoManager;
 using ComPDFKit.Viewer.Helper;
 using ComPDFKit.Viewer.Layer;
 using ComPDFKitViewer;
@@ -907,7 +907,8 @@ namespace ComPDFKit.Tool.DrawTool
             byte[] bytes = polyLine.LineColor;
             Color color = ParamConverter.ConverterByteForColor(bytes);
             color.A = polyLine.GetTransparency();
-            Pen DrawPen = new Pen(new SolidColorBrush(color), polyLine.GetBorderWidth());
+            // Scale the stroke with the page zoom, as the line preview does.
+            Pen DrawPen = new Pen(new SolidColorBrush(color), polyLine.GetBorderWidth() * zoomFactor);
             SolidColorBrush TextBrush = Brushes.Red;
 
             if (polyLine.IsMeasured())
@@ -918,17 +919,18 @@ namespace ComPDFKit.Tool.DrawTool
                     byte[] fontColor = measureInfo.TextAttribute.FontColor;
                     TextBrush = new SolidColorBrush(Color.FromRgb(fontColor[0], fontColor[1], fontColor[2]));
                 }
+            }
 
-                if (polyLine.Dash != null && polyLine.Dash.Length > 0)
+            // Dashes apply to plain polylines too, not only to measuring ones.
+            if (polyLine.Dash != null && polyLine.Dash.Length > 0 && polyLine.LineWidth > 0)
+            {
+                DashStyle dash = new DashStyle();
+                foreach (var offset in polyLine.Dash)
                 {
-                    DashStyle dash = new DashStyle();
-                    foreach (var offset in polyLine.Dash)
-                    {
-                        dash.Dashes.Add(offset / polyLine.LineWidth);
-                    }
-                    DrawPen.DashStyle = dash;
-                    DrawPen.DashCap = PenLineCap.Flat;
+                    dash.Dashes.Add(offset / polyLine.LineWidth);
                 }
+                DrawPen.DashStyle = dash;
+                DrawPen.DashCap = PenLineCap.Flat;
             }
 
             if (isProportionalScaling)
@@ -979,6 +981,8 @@ namespace ComPDFKit.Tool.DrawTool
                 drawingContext?.DrawGeometry(null, DrawPen, drawPath);
                 Point closePoint = drawPoints[drawPoints.Count - 1];
                 Vector movevector = checkPoint - closePoint;
+                // A plain polyline annotation shows no segment lengths and posts no measurement.
+                bool showMeasure = polyLine.IsMeasured();
 
                 FormattedText moveText = new FormattedText(
                     string.Format("{0} {1}", measureSetting.GetPrecisionData(currentInch), measureSetting.RulerTranslateUnit),
@@ -996,7 +1000,7 @@ namespace ComPDFKit.Tool.DrawTool
                    16,
                    TextBrush);
 
-                if (movevector.Length > moveText.Width + textPadding)
+                if (showMeasure && movevector.Length > moveText.Width + textPadding)
                 {
                     if (checkPoint.X >= closePoint.X)
                     {
@@ -1078,7 +1082,10 @@ namespace ComPDFKit.Tool.DrawTool
                 measureEvent.Type = CPDFMeasureType.CPDF_PERIMETER_MEASURE;
                 measureEvent.Distance = totalText.Text;
 
-                MeasureChanged?.Invoke(this, measureEvent);
+                if (showMeasure)
+                {
+                    MeasureChanged?.Invoke(this, measureEvent);
+                }
             }
         }
 
@@ -1088,8 +1095,9 @@ namespace ComPDFKit.Tool.DrawTool
             byte[] bytes = polygonAnnot.LineColor;
             Color color = ParamConverter.ConverterByteForColor(bytes);
             color.A = polygonAnnot.GetTransparency();
-            Pen DrawPen = new Pen(new SolidColorBrush(color), polygonAnnot.GetBorderWidth());
-            Pen EndDrawPen = new Pen(Brushes.Black, polygonAnnot.GetBorderWidth());
+            // Scale the stroke with the page zoom, as the line preview does.
+            Pen DrawPen = new Pen(new SolidColorBrush(color), polygonAnnot.GetBorderWidth() * zoomFactor);
+            Pen EndDrawPen = new Pen(Brushes.Black, polygonAnnot.GetBorderWidth() * zoomFactor);
             SolidColorBrush TextBrush = Brushes.Red;
 
             if (polygonAnnot.IsMeasured())
@@ -1100,17 +1108,18 @@ namespace ComPDFKit.Tool.DrawTool
                     byte[] fontColor = measureInfo.TextAttribute.FontColor;
                     TextBrush = new SolidColorBrush(Color.FromRgb(fontColor[0], fontColor[1], fontColor[2]));
                 }
+            }
 
-                if (polygonAnnot.Dash != null && polygonAnnot.Dash.Length > 0)
+            // Dashes apply to plain polygons too, not only to measuring ones.
+            if (polygonAnnot.Dash != null && polygonAnnot.Dash.Length > 0 && polygonAnnot.LineWidth > 0)
+            {
+                DashStyle dash = new DashStyle();
+                foreach (var offset in polygonAnnot.Dash)
                 {
-                    DashStyle dash = new DashStyle();
-                    foreach (var offset in polygonAnnot.Dash)
-                    {
-                        dash.Dashes.Add(offset / polygonAnnot.LineWidth);
-                    }
-                    DrawPen.DashStyle = dash;
-                    DrawPen.DashCap = PenLineCap.Flat;
+                    dash.Dashes.Add(offset / polygonAnnot.LineWidth);
                 }
+                DrawPen.DashStyle = dash;
+                DrawPen.DashCap = PenLineCap.Flat;
             }
 
             if (isProportionalScaling)

@@ -40,6 +40,23 @@ namespace ComPDFKit.Tool.DrawTool
         /// </summary>
         List<Rect> selectRects { get; set; } = new List<Rect>();
 
+        /// <summary>
+        /// 正在编辑的表格单元格边框，已经是视图坐标，Rect.Empty 表示不画。
+        /// </summary>
+        /// <remarks>
+        /// 表格整体的编辑框圈的是整张表，编辑单元格时光标落在哪一格看不出来，所以单独
+        /// 把这一格用实线框起来。画在光标图层上，跟着光标同一次绘制，不用另建可视对象。
+        ///
+        /// 存的是算好的视图坐标，不是 PDF 坐标：本类缓存的 currentZoom / paintOffset 只在
+        /// 选中时更新（全选时 zoom 还会被设成 0），拿它们换算会让框朝页面原点塌缩。
+        /// </remarks>
+        private Rect activeCellRect = Rect.Empty;
+
+        /// <summary>
+        /// 鼠标悬停的表格单元格边框，已经是视图坐标，Rect.Empty 表示不画。
+        /// </summary>
+        private Rect hoverCellRect = Rect.Empty;
+
         #endregion
 
         #region  Timer
@@ -127,6 +144,36 @@ namespace ComPDFKit.Tool.DrawTool
             {
                 selectRects.Add(DpiHelper.PDFRectToStandardRect(SelectLineRects[i]));
             }
+        }
+
+        /// <summary>
+        /// 设置正在编辑的单元格边框。
+        /// </summary>
+        /// <param name="cellViewRect">单元格的视图矩形；传 Rect.Empty 表示清掉。</param>
+        public void SetActiveCellRect(Rect cellViewRect)
+        {
+            activeCellRect = cellViewRect.IsEmpty || cellViewRect.Width <= 0 || cellViewRect.Height <= 0
+                ? Rect.Empty
+                : cellViewRect;
+        }
+
+        /// <summary>
+        /// 设置鼠标悬停的单元格边框。
+        /// </summary>
+        /// <param name="cellViewRect">单元格的视图矩形；传 Rect.Empty 表示清掉。</param>
+        /// <returns>范围有变化才返回 true——鼠标每动一下都重绘会让光标闪烁乱掉。</returns>
+        public bool SetHoverCellRect(Rect cellViewRect)
+        {
+            Rect newRect = cellViewRect.IsEmpty || cellViewRect.Width <= 0 || cellViewRect.Height <= 0
+                ? Rect.Empty
+                : cellViewRect;
+            if (newRect == hoverCellRect)
+            {
+                return false;
+            }
+
+            hoverCellRect = newRect;
+            return true;
         }
 
         public void SetZoom(double Zoom)
@@ -265,6 +312,18 @@ namespace ComPDFKit.Tool.DrawTool
                         dc.DrawLine(drawParam.CaretPen, CaretPos, CaretHeight);
                     }
                 }
+                if (!hoverCellRect.IsEmpty && hoverCellRect != activeCellRect)
+                {
+                    // 悬停在哪一格上先用黄色虚线提示，点下去才变成实线的编辑框。
+                    dc?.DrawRectangle(null, drawParam.PDFEditTableCellHoverPen, hoverCellRect);
+                }
+
+                if (!activeCellRect.IsEmpty)
+                {
+                    // 实线：与表格外框那圈虚线区分开，一眼能看出光标在哪一格。
+                    dc?.DrawRectangle(null, drawParam.SPDFEditRectLinePen, activeCellRect);
+                }
+
                 foreach (Rect selectRect in selectRects)
                 {
                     Rect paintRect = new Rect(
@@ -282,6 +341,8 @@ namespace ComPDFKit.Tool.DrawTool
 
         public void CleanDraw()
         {
+            activeCellRect = Rect.Empty;
+            hoverCellRect = Rect.Empty;
             DrawingContext dc = RenderOpen();
             dc.Close();
         }

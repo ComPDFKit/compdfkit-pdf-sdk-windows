@@ -1,12 +1,15 @@
 ﻿using ComPDFKit.Controls.Common;
 using ComPDFKit.Controls.Helper;
 using ComPDFKit.PDFDocument;
+using ComPDFKit.Tool;
+using ComPDFKit.Worker;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
@@ -18,6 +21,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using DragEventArgs = System.Windows.DragEventArgs;
 using Microsoft.WindowsAPICodePack.Dialogs;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Globalization;
 using System.Windows.Data;
@@ -26,15 +30,11 @@ namespace ComPDFKit.Controls.Compress
 {
     public partial class CompressDialog : Window
     {
-        private CPDFOptimizeOption compressOption;
         private List<string> pathlist = new List<string>();
         private float quality = 45;
-        private int compressindex = -1;
-        private string compressingfilepath = "";
-        private CPDFDocument.GetPageIndexDelegate indexDelegate = null;
-        private delegate void RefreshPageIndex(int pageIndex);
+        // Set while files are being compressed; cancelling it stops the worker of the current file.
+        private CancellationTokenSource compressCancellation;
         private bool stopClose = false;
-        private bool isCanceled = false;
 
         public ObservableCollection<CompressDataItem> CompressDatas { get; set; }
         
@@ -254,75 +254,75 @@ namespace ComPDFKit.Controls.Compress
             btnMoveUp.IsEnabled = false;
             bool isFailed = false;
             string selectedFile = "";
-            for (int i = 0; i < CompressListView.Items.Count; i++)
+            compressCancellation = new CancellationTokenSource();
+            CPDF_OPTIMIZE_FLAG optimizeFlag =
+                CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_RMNOTUSE |
+                CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_RMEPTOBJ |
+                CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_RMSPEATTR |
+                CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_RMINVALINK |
+                CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_RMINVABK |
+                CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_BCOMPRESSIMAGE |
+                CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_RMBK |
+                CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_RMHIDERLAYER |
+                CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_RMUNUSEDTARGET |
+                CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_USEFLATE |
+                CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_FLAT_REPLACELZW |
+                CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_RMJSACTION |
+                CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_RMREPLACEIMAGE |
+                CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_OPTIMIZEPAGECONTENT;
+            HashSet<string> outputs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            string[] results = new string[CompressListView.Items.Count];
+            if (DocumentWorkerSettings.UseWorkerProcess)
             {
-                var item = (CompressDataItem)CompressListView.Items[i];
-                string path = item.Path;
-                if (isCanceled)
+                // All files are started at once: each is compressed in its own ComPDFKit.Worker process,
+                // and the SDK runs up to CPDFWorkerOptions.MaxWorkers of them at the same time (the rest
+                // wait for a free worker and keep showing 0/n until theirs starts).
+                List<Task<string>> jobs = new List<Task<string>>();
+                for (int i = 0; i < CompressListView.Items.Count; i++)
                 {
-                    item.Progress = LanguageHelper.CompressManager.GetString("Main_Interrupt");
-                    continue;
+                    var item = (CompressDataItem)CompressListView.Items[i];
+                    string filepath = UniqueOutputPath(commonFileDialog.FileName + "\\" + Path.GetFileNameWithoutExtension(item.Path) + " compressed.pdf", outputs);
+                    // Same settings as before; FontSubset false matches WriteOptimizeToFilePath(path, false).
+                    CPDFOptimizeFileOptions options = new CPDFOptimizeFileOptions
+                    {
+                        Flags = optimizeFlag,
+                        ImageQuality = quality,
+                        FontSubset = false,
+                        Password = item.PassWord,
+                    };
+                    jobs.Add(CompressFileAsync(item, filepath, options, compressCancellation.Token));
                 }
 
-                CPDFDocument doc = CPDFDocument.InitWithFilePath(path);
-                if (doc.IsLocked && item.PassWord != null && !string.IsNullOrEmpty(item.PassWord))
-                {
-                    doc.UnlockWithPassword(item.PassWord.ToString());
-                }
-
-                var filename = doc.FileName + " compressed";
-                var filepath = commonFileDialog.FileName + "\\" + filename + ".pdf";
-                filepath = CommonHelper.CreateFilePath(filepath);
-                selectedFile = compressingfilepath = filepath;
-
-                compressindex = i;
-                indexDelegate = GetIndex;
-                compressOption = doc.GetOptimizeOption();
-                CPDF_OPTIMIZE_FLAG optimizeFlag =
-                    CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_RMNOTUSE |
-                    CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_RMEPTOBJ |
-                    CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_RMSPEATTR |
-                    CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_RMINVALINK |
-                    CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_RMINVABK |
-                    CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_BCOMPRESSIMAGE |
-                    CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_RMBK |
-                    CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_RMHIDERLAYER |
-                    CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_RMUNUSEDTARGET |
-                    CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_USEFLATE |
-                    CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_FLAT_REPLACELZW |
-                    CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_RMJSACTION |
-                    CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_RMREPLACEIMAGE |
-                    CPDF_OPTIMIZE_FLAG.OPTIMIZE_FLAG_OPTIMIZEPAGECONTENT;
-                bool optionReady = compressOption != null &&
-                                   compressOption.SetFlag(optimizeFlag) &&
-                                   compressOption.SetImageQuality(quality) &&
-                                   compressOption.SetGetPageIndexDelegate(indexDelegate);
-                var r = optionReady && await Task.Run<bool>(() => doc.WriteOptimizeToFilePath(filepath, false));
-                GC.KeepAlive(indexDelegate);
-                if (!r)
-                {
-                    item.Progress = LanguageHelper.CompressManager.GetString("Main_FailedState");
-                    compressOption = null;
-                    doc.Release();
-                    if (File.Exists(filepath))
-                        File.Delete(filepath);
-                    isFailed = true;
-                    continue;
-                }
-                compressingfilepath = "";
-                compressOption = null;
-                doc.Release();
+                // Each job reports its own result; null is a failed or cancelled file.
+                results = await Task.WhenAll(jobs);
             }
+            else
+            {
+                // In this process, one file at a time.
+                for (int i = 0; i < CompressListView.Items.Count; i++)
+                {
+                    var item = (CompressDataItem)CompressListView.Items[i];
+                    if (compressCancellation.IsCancellationRequested)
+                    {
+                        item.Progress = LanguageHelper.CompressManager.GetString("Main_Interrupt");
+                        continue;
+                    }
+                    string filepath = UniqueOutputPath(commonFileDialog.FileName + "\\" + Path.GetFileNameWithoutExtension(item.Path) + " compressed.pdf", outputs);
+                    results[i] = await CompressFileInProcessAsync(item, filepath, optimizeFlag, compressCancellation.Token);
+                }
+            }
+            isFailed = results.Any(result => result == null);
+            selectedFile = results.LastOrDefault(result => result != null) ?? "";
 
-            int itemCount = CompressListView.Items.Count;
-            if (!isFailed)
+            bool wasCanceled = compressCancellation.IsCancellationRequested;
+            compressCancellation.Dispose();
+            compressCancellation = null;
+
+            if (!isFailed && !wasCanceled)
             {
                 System.Diagnostics.Process.Start("explorer", "/select,\"" + selectedFile + "\"");
             }
 
-            isCanceled = false;
-            compressindex = -1;
-            compressOption = null;
             stopClose = false;
             btnAddFile.IsEnabled = true;
             btnCompress.IsEnabled = true;
@@ -333,59 +333,133 @@ namespace ComPDFKit.Controls.Compress
             groupBox1.IsEnabled = true;
         }
 
-        private int GetIndex(int pageindex)
+        /// <summary>Compresses one file and shows its progress and result in its row.</summary>
+        /// <returns>The output path, or null when the file failed or was cancelled.</returns>
+        private async Task<string> CompressFileAsync(CompressDataItem item, string filepath, CPDFOptimizeFileOptions options, CancellationToken token)
         {
+            // Progress<T> brings the worker's page reports back to this thread. A report can still
+            // arrive after the file is done, so it is dropped then.
+            bool done = false;
+            var progress = new Progress<CPDFWorkerProgress>(p =>
+            {
+                if (!done)
+                    item.Progress = p.Current + "/" + p.Total;
+            });
             try
             {
-                if (Dispatcher.CheckAccess() == false)
-                {
-                    return Dispatcher.Invoke(new CPDFDocument.GetPageIndexDelegate(delegate (int s)
-                    {
-                        if (CompressListView.Items.Count >= compressindex)
-                        {
-                            if (CompressListView.Items[compressindex] is CompressDataItem dataItem)
-                            {
-                                dataItem.Progress = pageindex + "/" + dataItem.PageCount;
-                                if (pageindex == dataItem.PageCount - 1)
-                                {
-                                    dataItem.Progress = LanguageHelper.CompressManager.GetString("Main_CompletedState");
-                                }
-                            }
-                        }
-                        return 0;
-                    }), pageindex).ToString().Length;
-                }
-                else
-                {
-                    if (CompressListView.Items.Count >= compressindex)
-                    {
-                        if (CompressListView.Items[compressindex] is CompressDataItem dataItem)
-                        {
-                            dataItem.Progress = pageindex + "/" + dataItem.PageCount;
-                            if (pageindex == dataItem.PageCount - 1)
-                            {
-                                dataItem.Progress = LanguageHelper.CompressManager.GetString("Main_CompletedState");
-                            }
-                        }
-                    }
-                    return 0;
-                }
+                await CPDFWorker.OptimizeFileAsync(item.Path, filepath, options, progress, token);
+                item.Progress = LanguageHelper.CompressManager.GetString("Main_CompletedState");
+                return filepath;
             }
-            catch { return -1; }
+            catch (OperationCanceledException)
+            {
+                // The worker was stopped; it writes the output only on success, so there is nothing to delete.
+                item.Progress = LanguageHelper.CompressManager.GetString("Main_Interrupt");
+                return null;
+            }
+            catch (Exception ex) when (ex is CPDFWorkerException || ex is ArgumentException || ex is IOException)
+            {
+                // IOException: the file was moved or deleted after it was added to the list.
+                System.Diagnostics.Trace.WriteLine("Compressing " + item.Path + " failed: " + ex.Message);
+                item.Progress = LanguageHelper.CompressManager.GetString("Main_FailedState");
+                return null;
+            }
+            finally
+            {
+                done = true;
+            }
+        }
+
+        /// <summary>Compresses one file in this process and shows its progress and result in its row.</summary>
+        /// <returns>The output path, or null when the file failed or was cancelled.</returns>
+        private async Task<string> CompressFileInProcessAsync(CompressDataItem item, string filepath, CPDF_OPTIMIZE_FLAG optimizeFlag, CancellationToken token)
+        {
+            CPDFDocument doc = CPDFDocument.InitWithFilePath(item.Path);
+            if (doc == null)
+            {
+                item.Progress = LanguageHelper.CompressManager.GetString("Main_FailedState");
+                return null;
+            }
+
+            // Native reports each page on the compressing thread; the row is updated on this one. A
+            // report can still arrive after the file is done, so it is dropped then.
+            bool done = false;
+            CPDFDocument.GetPageIndexDelegate pageIndexDelegate = pageIndex =>
+            {
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (!done)
+                        item.Progress = pageIndex + "/" + item.PageCount;
+                }));
+                return 0;
+            };
+            try
+            {
+                if (doc.IsLocked && !string.IsNullOrEmpty(item.PassWord))
+                {
+                    doc.UnlockWithPassword(item.PassWord);
+                }
+
+                CPDFOptimizeOption option = doc.GetOptimizeOption();
+                bool optionReady = option != null &&
+                                   option.SetFlag(optimizeFlag) &&
+                                   option.SetImageQuality(quality) &&
+                                   option.SetGetPageIndexDelegate(pageIndexDelegate);
+                bool result = false;
+                if (optionReady)
+                {
+                    using (token.Register(() => option.OptimizeCancel()))
+                    {
+                        result = await Task.Run(() => doc.WriteOptimizeToFilePath(filepath, false));
+                    }
+                }
+                GC.KeepAlive(pageIndexDelegate);
+
+                if (result && !token.IsCancellationRequested)
+                {
+                    item.Progress = LanguageHelper.CompressManager.GetString("Main_CompletedState");
+                    return filepath;
+                }
+
+                item.Progress = LanguageHelper.CompressManager.GetString(token.IsCancellationRequested ? "Main_Interrupt" : "Main_FailedState");
+                if (File.Exists(filepath))
+                    File.Delete(filepath);
+                return null;
+            }
+            finally
+            {
+                done = true;
+                doc.Release();
+            }
+        }
+
+        /// <summary>
+        /// A path that neither exists nor was given to another file of this batch: the outputs do not
+        /// exist yet while the batch starts, so two files with the same name would get the same path.
+        /// </summary>
+        private static string UniqueOutputPath(string path, HashSet<string> taken)
+        {
+            string candidate = CommonHelper.CreateFilePath(path);
+            string folder = Path.GetDirectoryName(path);
+            string name = Path.GetFileNameWithoutExtension(path);
+            string extension = Path.GetExtension(path);
+            for (int i = 1; taken.Contains(candidate) || File.Exists(candidate); i++)
+            {
+                candidate = Path.Combine(folder, name + "(" + i + ")" + extension);
+            }
+            taken.Add(candidate);
+            return candidate;
         }
 
         private void btnCancel_Click(object sender, RoutedEventArgs e)
         {
             try
             {
-                if (compressindex != -1 && compressOption != null)
+                if (compressCancellation != null)
                 {
                     if (MessageBoxEx.Show(LanguageHelper.CompressManager.GetString("CompressInterruptWarning"), "", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == System.Windows.Forms.DialogResult.Yes)
                     {
-                        compressOption.OptimizeCancel();
-                        isCanceled = true;
-                        if (File.Exists(compressingfilepath))
-                            File.Delete(compressingfilepath);
+                        compressCancellation?.Cancel();
                     }
                 }
                 else
@@ -502,7 +576,7 @@ namespace ComPDFKit.Controls.Compress
 
         private void UpdateMoveButtonState()
         {
-            if (compressindex != -1 && compressOption != null)
+            if (compressCancellation != null)
             {
                 return;
             }

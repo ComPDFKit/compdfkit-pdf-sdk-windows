@@ -177,7 +177,7 @@ namespace OutlineTest
             CPDFOutline targetOutline = document.GetOutlineList()[1];
             targetOutline.MoveChildAtIndex(document, outline, targetOutline.ChildList.Count);
 
-            string path = outputPath + "\\MoveOutlineTest.pdf";
+            string path = Path.Combine(outputPath, "MoveOutlineTest.pdf");
             if (!document.WriteToFilePath(path))
             {
                 return false;
@@ -194,7 +194,7 @@ namespace OutlineTest
         { 
             document.GetOutlineList()[0].RemoveFromParent(document);
 
-            string path = outputPath + "\\RemoveOutlineTest.pdf";
+            string path = Path.Combine(outputPath, "RemoveOutlineTest.pdf");
             if (!document.WriteToFilePath(path))
             {
                 return false;

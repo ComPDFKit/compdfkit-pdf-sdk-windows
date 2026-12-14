@@ -19,7 +19,18 @@ namespace PDFViewer
             get { return string.Join(".", Assembly.GetExecutingAssembly().GetName().Version.ToString().Split('.').Take(3)); }
         }
 
+        // Shown at the bottom of the dialog; taken from AssemblyCopyright so it is maintained in one place.
+        public string AppCopyright
+        {
+            get
+            {
+                AssemblyCopyrightAttribute attribute = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyCopyrightAttribute>();
+                return attribute != null ? attribute.Copyright : string.Empty;
+            }
+        }
+
         public event EventHandler<string> LanguageChanged;
+        public event EventHandler<bool> DrawAnnotsFromAppearanceChanged;
         public SettingsDialog()
         {
             InitializeComponent();
@@ -58,6 +69,8 @@ namespace PDFViewer
             HighlightFormTog.IsChecked = Properties.Settings.Default.IsHighlightFormArea;
             HighlightLinkTog.IsChecked = Properties.Settings.Default.IsHighlightLinkArea;
             FontSubsettingTog.IsChecked = Properties.Settings.Default.FontSubsetting;
+            DrawAnnotsFromAppearanceTog.IsChecked = Properties.Settings.Default.DrawAnnotsFromAppearance;
+            UseWorkerProcessTog.IsChecked = Properties.Settings.Default.UseWorkerProcess;
             AuthorTxb.Text = Properties.Settings.Default.DocumentAuthor;
             AnnotatorTxb.Text = Properties.Settings.Default.AnnotationAuthor;
             SelectCurrentLanguage();
@@ -123,6 +136,20 @@ namespace PDFViewer
         private void FontSubsettingTog_Click(object sender, RoutedEventArgs e)
         {
             Properties.Settings.Default.FontSubsetting = FontSubsettingTog.IsChecked.Value;
+        }
+
+        private void DrawAnnotsFromAppearanceTog_Click(object sender, RoutedEventArgs e)
+        {
+            bool enabled = DrawAnnotsFromAppearanceTog.IsChecked == true;
+            Properties.Settings.Default.DrawAnnotsFromAppearance = enabled;
+            DrawAnnotsFromAppearanceChanged?.Invoke(this, enabled);
+        }
+
+        private void UseWorkerProcessTog_Click(object sender, RoutedEventArgs e)
+        {
+            // Compression, batch watermark and full-text search; applies from the next job.
+            Properties.Settings.Default.UseWorkerProcess = UseWorkerProcessTog.IsChecked == true;
+            ComPDFKit.Tool.DocumentWorkerSettings.UseWorkerProcess = Properties.Settings.Default.UseWorkerProcess;
         }
     }
 }

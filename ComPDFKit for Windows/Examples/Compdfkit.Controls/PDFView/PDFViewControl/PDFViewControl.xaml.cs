@@ -46,6 +46,11 @@ namespace ComPDFKit.Controls.PDFControl
         public event EventHandler<MouseEventObject> MouseLeftButtonUpHandler;
         public event EventHandler<MouseEventObject> MouseMoveHandler;
         public event EventHandler<MouseEventObject> MouseRightButtonDownHandler;
+
+        /// <summary>
+        /// 便签内容在弹出框关闭时才写进注释，这时才有真正的内容可用。
+        /// </summary>
+        public event EventHandler<AnnotParam> StickyNoteContentChangedHandler;
         public event EventHandler<MouseWheelZoomArgs> MouseWheelZoomHandler;
         public event EventHandler DrawChanged;
 
@@ -60,6 +65,7 @@ namespace ComPDFKit.Controls.PDFControl
         public bool CustomSignHandle { get; set; }
 
         private double[] zoomLevelList = { 1f, 8f, 12f, 25, 33f, 50, 66f, 75, 100, 125, 150, 200, 300, 400, 600, 800, 1000 };
+
         #endregion
 
         public PDFViewControl()
@@ -89,6 +95,7 @@ namespace ComPDFKit.Controls.PDFControl
             PDFToolManager.MouseLeftButtonUpHandler -= PDFToolManager_MouseLeftButtonUpHandler;
             PDFToolManager.MouseMoveHandler -= PDFToolManager_MouseMoveHandler;
             PDFToolManager.MouseRightButtonDownHandler -= PDFToolManager_MouseRightButtonDownHandler;
+            PDFToolManager.StickyNoteContentChangedHandler -= PDFToolManager_StickyNoteContentChangedHandler;
 
             PDFViewTool.SizeChanged += PDFViewTool_SizeChanged;
             PDFViewTool.GetCPDFViewer().MouseWheelZoomHandler += PDFViewControl_MouseWheelZoomHandler;
@@ -99,6 +106,7 @@ namespace ComPDFKit.Controls.PDFControl
             PDFToolManager.MouseLeftButtonUpHandler += PDFToolManager_MouseLeftButtonUpHandler;
             PDFToolManager.MouseMoveHandler += PDFToolManager_MouseMoveHandler;
             PDFToolManager.MouseRightButtonDownHandler += PDFToolManager_MouseRightButtonDownHandler;
+            PDFToolManager.StickyNoteContentChangedHandler += PDFToolManager_StickyNoteContentChangedHandler;
 
             splitViewerTool.SizeChanged -= SplitViewerTool_SizeChanged;
             splitViewerTool.GetCPDFViewer().MouseWheelZoomHandler -= SplitPDFViewControl_MouseWheelZoomHandler;
@@ -108,6 +116,7 @@ namespace ComPDFKit.Controls.PDFControl
             splitToolManager.MouseLeftButtonUpHandler -= PDFToolManager_MouseLeftButtonUpHandler;
             splitToolManager.MouseMoveHandler -= PDFToolManager_MouseMoveHandler;
             splitToolManager.MouseRightButtonDownHandler -= PDFToolManager_MouseRightButtonDownHandler;
+            splitToolManager.StickyNoteContentChangedHandler -= PDFToolManager_StickyNoteContentChangedHandler;
 
             splitViewerTool.SizeChanged += SplitViewerTool_SizeChanged;
             splitViewerTool.GetCPDFViewer().MouseWheelZoomHandler += SplitPDFViewControl_MouseWheelZoomHandler;
@@ -117,6 +126,7 @@ namespace ComPDFKit.Controls.PDFControl
             splitToolManager.MouseLeftButtonUpHandler += PDFToolManager_MouseLeftButtonUpHandler;
             splitToolManager.MouseMoveHandler += PDFToolManager_MouseMoveHandler;
             splitToolManager.MouseRightButtonDownHandler += PDFToolManager_MouseRightButtonDownHandler;
+            splitToolManager.StickyNoteContentChangedHandler += PDFToolManager_StickyNoteContentChangedHandler;
 
             GetCPDFViewer().OnRenderFinish -= PDFViewControl_OnRenderFinish;
             GetCPDFViewer().OnRenderFinish += PDFViewControl_OnRenderFinish;
@@ -126,6 +136,20 @@ namespace ComPDFKit.Controls.PDFControl
 
         private void PDFViewControl_OnRenderFinish(object sender, EventArgs e)
         {
+            if (!GetCPDFViewer().IsRendering)
+            {
+                RestoreCursorAfterRendering();
+            }
+        }
+
+        private void RestoreCursorAfterRendering()
+        {
+            if (Mouse.OverrideCursor == Cursors.Wait)
+            {
+                Mouse.OverrideCursor = null;
+                Mouse.UpdateCursor();
+            }
+
             SetCursorStatus();
         }
 
@@ -182,6 +206,11 @@ namespace ComPDFKit.Controls.PDFControl
         private void PDFToolManager_MouseMoveHandler(object sender, MouseEventObject e)
         {
             MouseMoveHandler?.Invoke(this, e);
+        }
+
+        private void PDFToolManager_StickyNoteContentChangedHandler(object sender, AnnotParam e)
+        {
+            StickyNoteContentChangedHandler?.Invoke(sender, e);
         }
 
         private void PDFToolManager_MouseLeftButtonUpHandler(object sender, MouseEventObject e)
@@ -251,37 +280,73 @@ namespace ComPDFKit.Controls.PDFControl
             splitViewerTool.GetCPDFViewer().CloseDocument();
         }
 
+        /// <summary>
+        /// Builds the main viewer's Direct2D device stack before the document's first frame.
+        /// </summary>
+        /// <remarks>
+        /// Called when a document is about to be shown rather than from the constructor, because
+        /// controls are also constructed for things that may never be shown - the password prompt,
+        /// and the signature and measure controls hold one as a field - and every device costs tens
+        /// of MB. Only the main viewer is warmed: the device belongs to each CPDFViewer and the
+        /// split viewer is usually unused.
+        ///
+        /// The control is not laid out yet and that is fine: the SDK decides the surface itself and
+        /// leaves it to the first frame while no size is known. Skipping this call changes nothing
+        /// but the moment the device is created.
+        /// </remarks>
+        private void PrewarmRenderPipeline()
+        {
+            PDFViewTool.GetCPDFViewer().PrewarmPipeline();
+        }
+
+        /// <summary>
+        /// Zoom applied when a document is opened, 1 = 100%.
+        /// </summary>
+        private const double DefaultOpenZoom = 1.0;
+
+        /// <remarks>
+        /// SetZoom only sticks in FitMode.FitZoom: every other fit mode recomputes the zoom from
+        /// the viewport, so the mode has to be switched first.
+        /// </remarks>
+        private static void ApplyDefaultOpenZoom(CPDFViewer viewer)
+        {
+            viewer.SetFitMode(FitMode.FitZoom);
+            viewer.SetZoom(DefaultOpenZoom);
+        }
+
         public void InitDocument(CPDFDocument pdfDoc)
         {
             if (pdfDoc != null)
             {
+                PrewarmRenderPipeline();
                 PDFViewTool.GetCPDFViewer().InitDoc(pdfDoc);
 
-                PDFViewTool.GetCPDFViewer().SetFitMode(FitMode.FitHeight);
+                ApplyDefaultOpenZoom(PDFViewTool.GetCPDFViewer());
                 PDFViewTool.GetCPDFViewer().SetViewMode(ViewMode.SingleContinuous);
 
                 PDFViewTool.SetIsMultiSelected(true);
 
                 splitViewerTool.GetCPDFViewer().InitDoc(pdfDoc);
 
-                splitViewerTool.GetCPDFViewer().SetFitMode(FitMode.FitHeight);
+                ApplyDefaultOpenZoom(splitViewerTool.GetCPDFViewer());
                 splitViewerTool.GetCPDFViewer().SetViewMode(ViewMode.SingleContinuous);
             }
         }
 
         public void InitDocument(string Path)
         {
+            PrewarmRenderPipeline();
             CPDFDocument pdfDoc = CPDFDocument.InitWithFilePath(Path);
             if (pdfDoc != null)
             {
                 PDFViewTool.GetCPDFViewer().InitDoc(pdfDoc);
-                PDFViewTool.GetCPDFViewer().SetFitMode(FitMode.FitOriginal);
+                ApplyDefaultOpenZoom(PDFViewTool.GetCPDFViewer());
                 PDFViewTool.GetCPDFViewer().SetViewMode(ViewMode.SingleContinuous);
 
                 PDFViewTool.SetIsMultiSelected(true);
 
                 splitViewerTool.GetCPDFViewer().InitDoc(pdfDoc);
-                splitViewerTool.GetCPDFViewer().SetFitMode(FitMode.FitOriginal);
+                ApplyDefaultOpenZoom(splitViewerTool.GetCPDFViewer());
                 splitViewerTool.GetCPDFViewer().SetViewMode(ViewMode.SingleContinuous);
             }
         }
@@ -377,7 +442,11 @@ namespace ComPDFKit.Controls.PDFControl
         public void SetToolType(ToolType type)
         {
             toolManager?.SetToolType(type);
-            splitToolManager?.SetToolType(type);
+            // 内容编辑只给主视图。分屏视图持有同一个 CPDFDocument，跟着进编辑模式就是在同一个
+            // native 文档上跑第二套 SetCacheEditPage：两个后台 BeginEdit 和两次页面释放互相竞争，
+            // 结果是编辑页被作废（有编辑页但取不到编辑区，没有编辑框），或者页面在 BeginEdit
+            // 执行中被释放而崩溃。进入内容编辑时分屏本来就会关闭。
+            splitToolManager?.SetToolType(type == ToolType.ContentEdit ? ToolType.Viewer : type);
         }
 
         public void SetCreateAnnotType(C_ANNOTATION_TYPE type)
@@ -765,7 +834,7 @@ namespace ComPDFKit.Controls.PDFControl
                 }
             }
 
-            GetCPDFViewer().Cursor = newCursor;
+            GetCPDFViewer().Cursor = FocusPDFViewTool.Cursor = newCursor;
         }
 
         private void PDFViewControl_MouseMove(object sender, MouseEventArgs e)
@@ -775,6 +844,13 @@ namespace ComPDFKit.Controls.PDFControl
                 GetCPDFViewer().Cursor = Cursors.Wait;
                 FocusPDFViewTool.ContextMenu?.Items.Clear();
                 return;
+            }
+
+            if (Mouse.OverrideCursor == Cursors.Wait
+                || GetCPDFViewer().Cursor == Cursors.Wait
+                || FocusPDFViewTool.Cursor == Cursors.Wait)
+            {
+                RestoreCursorAfterRendering();
             }
 
             if (isAutomaticScroll)

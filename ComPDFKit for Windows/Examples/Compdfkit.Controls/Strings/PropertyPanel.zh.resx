@@ -165,6 +165,9 @@
   <data name="Title_Arrow" xml:space="preserve">
     <value>箭头</value>
   </data>
+  <data name="Title_PolyLine" xml:space="preserve">
+    <value>折线</value>
+  </data>
   <data name="Property_Start" xml:space="preserve">
     <value>线头</value>
   </data>
@@ -602,6 +605,12 @@
   </data>
   <data name="Option_MultiSelect" xml:space="preserve">
     <value>多选</value>
+  </data>
+  <data name="Option_AILayoutAnalysis" xml:space="preserve">
+    <value>AI版面分析</value>
+  </data>
+  <data name="Option_AITableRecognition" xml:space="preserve">
+    <value>AI表格识别</value>
   </data>
   <data name="Option_ShowBorder" xml:space="preserve">
     <value>显示边框</value>

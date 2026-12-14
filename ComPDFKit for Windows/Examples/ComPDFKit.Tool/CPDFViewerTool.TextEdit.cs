@@ -5,7 +5,7 @@ using ComPDFKit.PDFPage.Edit;
 using ComPDFKit.Tool.DrawTool;
 using ComPDFKit.Tool.Help;
 using ComPDFKit.Tool.SettingParam;
-using ComPDFKit.Tool.UndoManger;
+using ComPDFKit.Tool.UndoManager;
 using ComPDFKit.Viewer.Helper;
 using ComPDFKit.Viewer.Layer;
 using ComPDFKitViewer;
@@ -21,6 +21,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace ComPDFKit.Tool
 {
@@ -32,6 +33,24 @@ namespace ComPDFKit.Tool
         internal CPDFEditArea cPDFEditArea { get; set; }
 
         internal CPDFEditPage cPDFEditPage { get; set; }
+
+        internal CPDFEditTextArea ActiveTextArea { get; set; }
+
+        /// <summary>
+        /// 正在编辑的表格单元格所在行列，-1 表示没有。
+        /// </summary>
+        /// <remarks>
+        /// 不能靠 ActiveTextArea 反查行列：GetCellTextArea 每次调用都 new 一个新的包装
+        /// 对象，引用比不上。命中那一刻就把行列记下来最省事。
+        /// </remarks>
+        internal int ActiveCellRow { get; set; } = -1;
+
+        internal int ActiveCellColumn { get; set; } = -1;
+
+        internal CPDFEditTextArea GetTextArea()
+        {
+            return ActiveTextArea ?? cPDFEditArea as CPDFEditTextArea;
+        }
 
         /// <summary>
         /// Current page number
@@ -107,12 +126,26 @@ namespace ComPDFKit.Tool
         private int textEditTag = -1;
         private double currentZoom;
         private EditAreaObject currentEditAreaObject = null;
+
+        private bool lastContentEditHistoryPatched;
+
+        /// <summary>
+        /// 上一次局部补丁真正提交的范围和页号，只用于日志。
+        /// </summary>
+        private Rect lastEditPatchRect = Rect.Empty;
+        private int lastEditPatchPage = -1;
+
         private int selectedEditPageIndex = -1;
         private bool drawCaret = true;
         private int selectedEditAreaIndex = -1;
         private bool selectAllCharsForLine = false;
         private CPoint rawHitPos;
-        private CPDFEditType contentEditType = CPDFEditType.EditText | CPDFEditType.EditImage | CPDFEditType.EditPath;
+        private CPDFEditType baseContentEditType = CPDFEditType.EditText | CPDFEditType.EditImage |
+            CPDFEditType.EditPath;
+        private CPDFEditType contentEditType = CPDFEditType.EditText | CPDFEditType.EditImage |
+            CPDFEditType.EditPath;
+        private bool isAILayoutAnalysisEnabled;
+        private bool isAITableRecognitionEnabled;
 
         /// <summary>
         /// Save Current Crop Box
@@ -124,6 +157,45 @@ namespace ComPDFKit.Tool
         /// </summary>
         private StringBuilder delayTextBuilder { get; set; }
         private int delayCount = 0;
+
+        /// <summary>
+        /// 本次 TextInput 是否来自键盘自动重复（按住不放）。
+        /// </summary>
+        /// <remarks>
+        /// TextInput 事件本身不带这个信息，只有 KeyDown 有（<see cref="KeyEventArgs.IsRepeat"/>）。
+        /// 同一次按键里 WPF 先发 KeyDown 再发 TextInput，所以在那边记下、这边读。
+        /// </remarks>
+        private bool isKeyRepeatInput;
+
+        /// <summary>
+        /// 欠屏幕的重绘区域：按键自动重复的速度超过该页光栅化速度时在这里累积。
+        /// </summary>
+        /// <remarks>
+        /// 复杂页面上 RenderPageBitmapWithMatrix 的耗时与请求矩形大小无关——原提交实测同样
+        /// 1440x40 的条带，复杂页 64.9ms、普通页 0.4ms。而自动重复约每 31ms 来一次按键，这类
+        /// 页面上"每删一个字同步渲一帧"物理上跟不上：UI 线程被占满，按键排队，松手后还在删。
+        ///
+        /// 删除本身不到 1ms（SDK 删字 + 历史 + 光标）。所以删除仍逐键同步执行——逐字语义、
+        /// 逐条历史、光标立即移动都不变——只把画面刷新降级为 Background 优先级的追赶任务。
+        /// 渲染永远画当下状态，跳过被顶掉的中间帧不会显示过期内容；正确性只要求累积的区域并集
+        /// 不丢，而每次 DrawUpdateText 都会把欠账并进来。
+        ///
+        /// 快页面上这次调度会在下一次按键到达前跑完，行为与原来一致。
+        /// </remarks>
+        private Rect pendingEditRenderRect = Rect.Empty;
+        private int pendingEditRenderPage = -1;
+        private Rect pendingEditRenderPageBound = Rect.Empty;
+        private bool pendingEditRenderScheduled;
+
+        /// <summary>
+        /// 延迟刷新落地时，要一并更新光标和选择框的那个编辑区。
+        /// </summary>
+        /// <remarks>
+        /// 画面落后一批而光标逐键更新的话，光标会明显跑到还没消失的文字前面；所以慢页上光标、
+        /// 选框、像素按该页的光栅化速度一起推进。DrawCaretVisualArea 读的是 SDK 当下的光标位置，
+        /// 每批画一次拿到的就是最新位置。
+        /// </remarks>
+        private CPDFEditArea pendingEditRenderArea;
 
         /// <summary>
         /// Node of the object used for drawing when selecting/creating text in the current view tree, for easy removal
@@ -245,9 +317,10 @@ namespace ComPDFKit.Tool
             if (lastSelectedRect != null)
             {
                 editArea.TryGetValue(lastSelectedRect, out EditAreaObject editAreaObject);
-                if (editAreaObject.cPDFEditArea is CPDFEditTextArea)
+                CPDFEditTextArea textArea = GetTextArea(editAreaObject);
+                if (textArea != null)
                 {
-                    (editAreaObject.cPDFEditArea as CPDFEditTextArea).ClearSelectChars();
+                    textArea.ClearSelectChars();
                 }
             }
         }
@@ -268,6 +341,9 @@ namespace ComPDFKit.Tool
         /// </summary>
         public void DrawSelectedEditAreaForIndex()
         {
+            // 选中态要换了，先把欠下的画面刷新结清。
+            FlushDeferredEditRender();
+
             if (lastSelectedRect != null)
             {
                 lastSelectedRect.SetIsHover(false);
@@ -283,8 +359,17 @@ namespace ComPDFKit.Tool
                     if (currentEditAreaObject != null)
                     {
                         PointControlType controlType = currentEditAreaObject.ControlType;
+                        CPDFEditTextArea activeTextArea = currentEditAreaObject.ActiveTextArea;
+                        int activeCellRow = currentEditAreaObject.ActiveCellRow;
+                        int activeCellColumn = currentEditAreaObject.ActiveCellColumn;
                         currentEditAreaObject = item.Value;
                         currentEditAreaObject.ControlType = controlType;
+                        if (currentEditAreaObject.cPDFEditArea is CPDFEditTableArea)
+                        {
+                            currentEditAreaObject.ActiveTextArea = activeTextArea;
+                            currentEditAreaObject.ActiveCellRow = activeCellRow;
+                            currentEditAreaObject.ActiveCellColumn = activeCellColumn;
+                        }
                     }
                     else
                     {
@@ -303,9 +388,10 @@ namespace ComPDFKit.Tool
                     }
 
                     caretVisual.SetPaintOffset(item.Key.GetMaxRect());
-                    if (currentEditAreaObject.cPDFEditArea.Type == CPDFEditType.EditText && !selectAllCharsForLine)
+                    CPDFEditTextArea textArea = GetTextArea(currentEditAreaObject);
+                    if (textArea != null && !selectAllCharsForLine)
                     {
-                        DrawCaretVisualArea(currentEditAreaObject.cPDFEditArea as CPDFEditTextArea, drawCaret);
+                        DrawCaretVisualArea(textArea, drawCaret);
                     }
                     lastSelectedRect = item.Key;
 
@@ -327,7 +413,13 @@ namespace ComPDFKit.Tool
                         lastSelectedRect.DataChanged -= LastSelectedRect_DataChanged;
                         lastSelectedRect.DataChanged += LastSelectedRect_DataChanged;
                     }
-                    if (item.Value.cPDFEditArea is CPDFEditTextArea)
+                    if (item.Value.cPDFEditArea is CPDFEditTableArea)
+                    {
+                        // 表格不支持拉伸，8 个边角点和旋转点都不给：留着只会让人以为能拖。
+                        item.Key.SetCurrentDrawPointType(drawEditPointType);
+                        item.Key.SetIgnorePointsAll();
+                    }
+                    else if (item.Value.cPDFEditArea is CPDFEditTextArea)
                     {
                         item.Key.SetEditIgnorePoints(ignoreTextPoints, ignoreImagePoints, drawEditPointType);
                     }
@@ -386,7 +478,510 @@ namespace ComPDFKit.Tool
 
         public void SetCurrentEditType(CPDFEditType editType)
         {
-            contentEditType = editType;
+            baseContentEditType = editType & ~(CPDFEditType.EditAILayout | CPDFEditType.EditAITable);
+            UpdateContentEditType();
+        }
+
+        /// <summary>
+        /// Asked before AI layout or table recognition starts: when the AI options are switched on
+        /// in content editing, and when content editing begins with them already on. Returns true
+        /// to go ahead. The AI worker reads the saved file, so a host makes sure the document has
+        /// no unsaved changes here (asking the user to save). Null always allows.
+        /// </summary>
+        public Func<bool> AIEditStarting { get; set; }
+
+        /// <summary>
+        /// Raised when the tool turned the AI options off itself because <see cref="AIEditStarting"/>
+        /// refused; option panels read them again.
+        /// </summary>
+        public event EventHandler AIEditOptionsChanged;
+
+        /// <summary>
+        /// Sets the AI options. In content editing any change that leaves an AI option on - the
+        /// first one, a second one, or another one instead - re-parses every page with AI from
+        /// the saved file, so the host confirms first (<see cref="AIEditStarting"/>). Returns
+        /// false when it refused; the options are then left as they were and nothing is re-parsed.
+        /// </summary>
+        public bool SetAIEditOptions(bool enableLayoutAnalysis, bool enableTableRecognition)
+        {
+            if (enableLayoutAnalysis == isAILayoutAnalysisEnabled && enableTableRecognition == isAITableRecognitionEnabled)
+                return true;
+            bool needsConfirm = currentModel == ToolType.ContentEdit && (enableLayoutAnalysis || enableTableRecognition);
+            if (needsConfirm && AIEditStarting != null && !AIEditStarting())
+            {
+                // The panel shows what the user just clicked; put it back to the unchanged options.
+                // Nothing is re-parsed, so the edit boxes on screen stay valid.
+                AIEditOptionsChanged?.Invoke(this, EventArgs.Empty);
+                return false;
+            }
+            isAILayoutAnalysisEnabled = enableLayoutAnalysis;
+            isAITableRecognitionEnabled = enableTableRecognition;
+            // The options did change: every page is re-parsed, so the boxes built on the old parse go.
+            if (currentModel == ToolType.ContentEdit)
+            {
+                CleanEditAreasForReparse();
+            }
+            UpdateContentEditType();
+            return true;
+        }
+
+        /// <summary>
+        /// Called as content editing begins, before the viewer starts preparing pages: with the AI
+        /// options on, the host confirms first, and they are turned off when it refuses.
+        /// </summary>
+        internal void ConfirmAIEditOnContentEditStart()
+        {
+            if ((isAILayoutAnalysisEnabled || isAITableRecognitionEnabled) && !ConfirmAIEditStart())
+                UpdateContentEditType();
+        }
+
+        /// <summary>
+        /// Asks the host whether AI recognition may start; on a refusal turns both AI options off
+        /// (the caller applies the edit type) and tells the option panels.
+        /// </summary>
+        private bool ConfirmAIEditStart()
+        {
+            if (!isAILayoutAnalysisEnabled && !isAITableRecognitionEnabled)
+                return true;
+            Func<bool> starting = AIEditStarting;
+            if (starting == null || starting())
+                return true;
+            isAILayoutAnalysisEnabled = false;
+            isAITableRecognitionEnabled = false;
+            AIEditOptionsChanged?.Invoke(this, EventArgs.Empty);
+            return false;
+        }
+
+        /// <summary>
+        /// Drops every edit box, the selection and the multi-selection built on the current edit
+        /// pages.
+        /// </summary>
+        /// <remarks>
+        /// Changing the AI options makes the viewer re-parse each page into a new edit page and
+        /// destroy the old one. Boxes built on the old parse would stay on screen for the seconds
+        /// AI recognition takes, and a click on one would reach a destroyed native object. The
+        /// boxes come back from the new edit pages as each page is ready.
+        /// Turning the options off is handled the same way: the page is re-parsed just the same,
+        /// and the table boxes from the AI parse would otherwise outlive it.
+        /// </remarks>
+        private void CleanEditAreasForReparse()
+        {
+            // The caret lives in the edit layer that CleanEditView empties, so it has to be found
+            // and stopped first; its timer would keep firing on a detached visual otherwise.
+            CaretVisual caretVisual = CommonHelper.FindVisualChild<CaretVisual>(PDFViewer.GetViewForTag(textEditTag));
+            caretVisual?.StopTimer();
+
+            MultiSelectedRect multiSelectedRect = CommonHelper.FindVisualChild<MultiSelectedRect>(
+                PDFViewer.GetViewForTag(MultiSelectedRectViewTag));
+            multiSelectedRect?.ClearDraw();
+            multiSelectedRect?.Children.Clear();
+            multiSelectedRect?.CleanMulitSelectedRect();
+            editAreaList.Clear();
+            editAreaMultiIndex.Clear();
+
+            currentEditAreaObject = null;
+            startSelectedRect = null;
+            startSelectedEditAreaObject = null;
+            startSelectedIndex = -1;
+            startSelectedPageIndex = -1;
+            lastHoverRect = null;
+            pendingEditRenderArea = null;
+            cachePathList.Clear();
+            image.Clear();
+            text.Clear();
+            path.Clear();
+            SelectedEditAreaForIndex(-1, -1);
+            CleanEditView();
+        }
+
+        public bool GetIsAILayoutAnalysisEnabled()
+        {
+            return isAILayoutAnalysisEnabled;
+        }
+
+        public bool GetIsAITableRecognitionEnabled()
+        {
+            return isAITableRecognitionEnabled;
+        }
+
+        private void UpdateContentEditType()
+        {
+            CPDFEditType aiEditTypes = CPDFEditType.None;
+            if (isAILayoutAnalysisEnabled)
+                aiEditTypes |= CPDFEditType.EditAILayout;
+            if (isAITableRecognitionEnabled)
+                aiEditTypes |= CPDFEditType.EditAITable;
+
+            // 本层保留缩小后的集合，它只决定 SetEditTextRect 画哪些框。
+            contentEditType = baseContentEditType | aiEditTypes;
+
+            // 交给 Viewer 的必须是解析用的完整集合：SetContentEditType 的语义是"按这个类型解析
+            // 页面"，类型一变就会销毁编辑页重建并清空 Undo 栈。工具栏点"添加文字"时把它缩成
+            // EditText，等于让整页重新解析一次——编辑区全部作废（工具层手上的成了野指针，下一
+            // 次点击直接崩），Undo 历史也被清掉，而我们真正想要的只是少画几个框。
+            PDFViewer.SetContentEditType(CPDFEditType.EditText | CPDFEditType.EditImage
+                | CPDFEditType.EditPath | aiEditTypes);
+        }
+
+        private CPDFEditTextArea GetTextArea(EditAreaObject editAreaObject)
+        {
+            return editAreaObject?.GetTextArea();
+        }
+
+        /// <summary>
+        /// 取正在编辑的那个表格单元格的边框，直接算成视图坐标。
+        /// </summary>
+        /// <remarks>
+        /// 要的是单元格的几何（GetCellFrame），不是单元格里文字块的包围盒——后者只贴着
+        /// 文字，空格子还会缩成一点。行列是命中单元格时记下的。
+        ///
+        /// 换算放在这里而不是交给 CaretVisual：它缓存的 zoom / paintOffset 只在选中时更新，
+        /// 全选文字时 zoom 还会被设成 0，用那两个值换算会让框朝页面原点塌缩。
+        /// </remarks>
+        private Rect GetActiveTableCellViewRect()
+        {
+            CPDFEditTableArea tableArea = currentEditAreaObject?.cPDFEditArea as CPDFEditTableArea;
+            if (tableArea == null
+                || currentEditAreaObject.ActiveCellRow < 0
+                || currentEditAreaObject.ActiveCellColumn < 0
+                || currentZoom <= 0)
+            {
+                return Rect.Empty;
+            }
+
+            return GetTableCellViewRect(tableArea, currentEditAreaObject.ActiveCellRow,
+                currentEditAreaObject.ActiveCellColumn, currentEditAreaObject.PageBound);
+        }
+
+        /// <summary>
+        /// 把某个单元格算成视图矩形。
+        /// </summary>
+        private Rect GetTableCellViewRect(CPDFEditTableArea tableArea, int row, int col, Rect pageBound)
+        {
+            if (tableArea == null || row < 0 || col < 0 || currentZoom <= 0
+                || pageBound.Width <= 0 || pageBound.Height <= 0)
+            {
+                return Rect.Empty;
+            }
+
+            Rect cellPdfRect = DeflateRect(
+                SnapRectToTableBorders(tableArea, GetTableCellOuterRect(tableArea, row, col)),
+                CellFrameInset);
+            Rect cellRect = DpiHelper.PDFRectToStandardRect(cellPdfRect);
+            if (cellRect.Width <= 0 || cellRect.Height <= 0)
+            {
+                return Rect.Empty;
+            }
+
+            Rect viewRect = new Rect(
+                cellRect.X * currentZoom + pageBound.X,
+                cellRect.Y * currentZoom + pageBound.Y,
+                cellRect.Width * currentZoom,
+                cellRect.Height * currentZoom);
+
+            // 描边是以矩形边线为中心画的，再让开半个画笔宽度，整条蓝线才完全在格子里。
+            const double halfPenWidth = 1.0;
+            if (viewRect.Width > halfPenWidth * 2 && viewRect.Height > halfPenWidth * 2)
+            {
+                viewRect = new Rect(
+                    viewRect.X + halfPenWidth, viewRect.Y + halfPenWidth,
+                    viewRect.Width - halfPenWidth * 2, viewRect.Height - halfPenWidth * 2);
+            }
+
+            return viewRect;
+        }
+
+        /// <summary>
+        /// 单元格框相对单元格外框的内缩量（PDF 点）。
+        /// </summary>
+        /// <remarks>
+        /// 往里让 1pt：既不压住表格线，也不会和停在内容区边界上的文字光标重合。
+        /// 用 PDF 单位而不是像素，缩放时留白比例才一致。
+        /// </remarks>
+        private const double CellFrameInset = 1.0;
+
+        /// <summary>
+        /// 把单元格矩形扩到与相邻单元格之间的中线，得到"看上去那一格"的范围。
+        /// </summary>
+        /// <remarks>
+        /// GetCellFrame 给的矩形在相邻两格之间留了一条沟，表格线就画在沟里。直接用它，
+        /// 左上会贴着线、右下却空出一截。所以每条边都找同行/同列的相邻单元格，取两者之间的
+        /// 中线；没有邻居的边（表格最外圈）用表格自身的边界。
+        /// </remarks>
+        private static Rect GetTableCellOuterRect(CPDFEditTableArea tableArea, int row, int col)
+        {
+            Rect cellRect = DataConversionForWPF.CRectConversionForRect(tableArea.GetCellFrame(row, col));
+            if (cellRect.Width <= 0 || cellRect.Height <= 0)
+            {
+                return cellRect;
+            }
+
+            Rect tableRect = DataConversionForWPF.CRectConversionForRect(tableArea.GetFrame());
+            int rowCount = tableArea.GetRowCount();
+            int colCount = tableArea.GetColumnCount();
+            const double tolerance = 0.01;
+
+            double left = tableRect.Width > 0 ? tableRect.Left : cellRect.Left;
+            double right = tableRect.Width > 0 ? tableRect.Right : cellRect.Right;
+            double top = tableRect.Height > 0 ? tableRect.Top : cellRect.Top;
+            double bottom = tableRect.Height > 0 ? tableRect.Bottom : cellRect.Bottom;
+
+            for (int index = col - 1; index >= 0; index--)
+            {
+                Rect neighbor = DataConversionForWPF.CRectConversionForRect(tableArea.GetCellFrame(row, index));
+                if (neighbor.Width > 0 && neighbor.Right <= cellRect.Left + tolerance)
+                {
+                    left = (neighbor.Right + cellRect.Left) / 2;
+                    break;
+                }
+            }
+
+            for (int index = col + 1; index < colCount; index++)
+            {
+                Rect neighbor = DataConversionForWPF.CRectConversionForRect(tableArea.GetCellFrame(row, index));
+                if (neighbor.Width > 0 && neighbor.Left >= cellRect.Right - tolerance)
+                {
+                    right = (cellRect.Right + neighbor.Left) / 2;
+                    break;
+                }
+            }
+
+            for (int index = row - 1; index >= 0; index--)
+            {
+                Rect neighbor = DataConversionForWPF.CRectConversionForRect(tableArea.GetCellFrame(index, col));
+                if (neighbor.Height > 0 && neighbor.Bottom <= cellRect.Top + tolerance)
+                {
+                    top = (neighbor.Bottom + cellRect.Top) / 2;
+                    break;
+                }
+            }
+
+            for (int index = row + 1; index < rowCount; index++)
+            {
+                Rect neighbor = DataConversionForWPF.CRectConversionForRect(tableArea.GetCellFrame(index, col));
+                if (neighbor.Height > 0 && neighbor.Top >= cellRect.Bottom - tolerance)
+                {
+                    bottom = (cellRect.Bottom + neighbor.Top) / 2;
+                    break;
+                }
+            }
+
+            return right > left && bottom > top
+                ? new Rect(left, top, right - left, bottom - top)
+                : cellRect;
+        }
+
+        /// <summary>
+        /// 把矩形四条边吸附到表格实际画出来的边框线上。
+        /// </summary>
+        /// <remarks>
+        /// 这张表的网格整体比画出来的线小，误差在右/下累积，所以吸附阈值按单元格尺寸给
+        /// （上限三分之一边长），小阈值会让右/下两条边吸不上、留出一大块空白。密集表格里
+        /// 三分之一边长也不会吸到隔壁那条线上去。
+        ///
+        /// 边框的 Position 是未翻转的 PDF 坐标：竖线直接是 x，横线要翻成自上而下的 y——
+        /// 用表格自身上下边界和横线极值做线性映射，不去查页高。
+        /// </remarks>
+        private static Rect SnapRectToTableBorders(CPDFEditTableArea tableArea, Rect pdfRect)
+        {
+            if (pdfRect.Width <= 0 || pdfRect.Height <= 0)
+            {
+                return pdfRect;
+            }
+
+            List<CPDFTableBorderInfo> borders = tableArea.GetBorders();
+            Rect tableRect = DataConversionForWPF.CRectConversionForRect(tableArea.GetFrame());
+            if (borders == null || borders.Count == 0 || tableRect.Height <= 0)
+            {
+                return pdfRect;
+            }
+
+            List<double> verticalX = borders
+                .Where(item => item.Orientation == CPDFTableBorderOrientation.Vertical)
+                .Select(item => (double)item.Position).ToList();
+            List<double> horizontalRaw = borders
+                .Where(item => item.Orientation != CPDFTableBorderOrientation.Vertical)
+                .Select(item => (double)item.Position).ToList();
+
+            double snapX = pdfRect.Width / 3;
+            double left = SnapToNearest(verticalX, pdfRect.Left, snapX);
+            double right = SnapToNearest(verticalX, pdfRect.Right, snapX);
+
+            double top = pdfRect.Top;
+            double bottom = pdfRect.Bottom;
+            if (horizontalRaw.Count >= 2)
+            {
+                double rawMin = horizontalRaw.Min();
+                double rawMax = horizontalRaw.Max();
+                if (rawMax - rawMin > 0)
+                {
+                    // 横线最高的那条对应表格顶边，最低的对应底边。
+                    double scale = tableRect.Height / (rawMax - rawMin);
+                    List<double> horizontalY = horizontalRaw
+                        .Select(raw => tableRect.Top + (rawMax - raw) * scale).ToList();
+                    double snapY = pdfRect.Height / 3;
+                    top = SnapToNearest(horizontalY, pdfRect.Top, snapY);
+                    bottom = SnapToNearest(horizontalY, pdfRect.Bottom, snapY);
+                }
+            }
+
+            return right > left && bottom > top
+                ? new Rect(left, top, right - left, bottom - top)
+                : pdfRect;
+        }
+
+        private static double SnapToNearest(List<double> positions, double value, double maxDistance)
+        {
+            double best = value;
+            double bestDistance = maxDistance;
+            foreach (double position in positions)
+            {
+                double distance = Math.Abs(position - value);
+                if (distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    best = position;
+                }
+            }
+
+            return best;
+        }
+
+        private static Rect DeflateRect(Rect rect, double inset)
+        {
+            return rect.Width > inset * 2 && rect.Height > inset * 2
+                ? new Rect(rect.X + inset, rect.Y + inset, rect.Width - inset * 2, rect.Height - inset * 2)
+                : rect;
+        }
+
+        /// <summary>
+        /// 更新鼠标悬停的表格单元格提示框。
+        /// </summary>
+        /// <remarks>
+        /// 只有悬停的格子变了才重绘：光标的闪烁是跟着同一次绘制走的，鼠标每动一下都重绘
+        /// 会把闪烁节奏打乱。
+        /// </remarks>
+        /// <summary>
+        /// 鼠标离开页面时收掉悬停提示框。
+        /// </summary>
+        public void CleanHoverTableCell()
+        {
+            CaretVisual caretVisual = CommonHelper.FindVisualChild<CaretVisual>(PDFViewer.GetViewForTag(textEditTag));
+            if (caretVisual != null && caretVisual.SetHoverCellRect(Rect.Empty))
+            {
+                caretVisual.Draw(true);
+            }
+        }
+
+        private void UpdateHoverTableCell(Point point)
+        {
+            CaretVisual caretVisual = CommonHelper.FindVisualChild<CaretVisual>(PDFViewer.GetViewForTag(textEditTag));
+            if (caretVisual == null)
+            {
+                return;
+            }
+
+            if (caretVisual.SetHoverCellRect(GetHoverTableCellViewRect(point)))
+            {
+                caretVisual.Draw(true);
+            }
+        }
+
+        /// <summary>
+        /// 取鼠标位置下那个表格单元格的视图矩形，没停在表格上就返回空矩形。
+        /// </summary>
+        private Rect GetHoverTableCellViewRect(Point point)
+        {
+            if (currentModel != ToolType.ContentEdit || currentZoom <= 0)
+            {
+                return Rect.Empty;
+            }
+
+            PDFViewer.GetePointToPage(point, out RenderData renderData, out Point pagePoint);
+            if (renderData == null || renderData.CPDFEditPageObj == null)
+            {
+                return Rect.Empty;
+            }
+
+            Point pdfPoint = DpiHelper.StandardPointToPDFPoint(
+                new Point(pagePoint.X / currentZoom, pagePoint.Y / currentZoom));
+            List<CPDFEditArea> editAreas = renderData.CPDFEditPageObj.GetEditAreaList();
+            if (editAreas == null)
+            {
+                return Rect.Empty;
+            }
+
+            foreach (CPDFEditArea editArea in editAreas)
+            {
+                CPDFEditTableArea tableArea = editArea as CPDFEditTableArea;
+                // 先用表格外框排除：鼠标每动一下都要跑这段，不能对每张表都逐格问一遍 SDK。
+                if (tableArea == null || !GetEditAreaPdfRect(tableArea).Contains(pdfPoint))
+                {
+                    continue;
+                }
+
+                if (TryHitTestTableCell(tableArea, pdfPoint, out int row, out int col))
+                {
+                    return GetTableCellViewRect(tableArea, row, col, renderData.PageBound);
+                }
+            }
+
+            return Rect.Empty;
+        }
+
+        private CPDFEditTextArea HitTestTableCell(EditAreaObject editAreaObject, Point point)
+        {
+            CPDFEditTableArea tableArea = editAreaObject?.cPDFEditArea as CPDFEditTableArea;
+            if (tableArea == null || currentZoom <= 0)
+            {
+                return null;
+            }
+
+            Point pagePoint = new Point(
+                (point.X - editAreaObject.PageBound.X) / currentZoom,
+                (point.Y - editAreaObject.PageBound.Y) / currentZoom);
+            Point pdfPoint = DpiHelper.StandardPointToPDFPoint(pagePoint);
+
+            if (TryHitTestTableCell(tableArea, pdfPoint, out int row, out int col))
+            {
+                editAreaObject.ActiveCellRow = row;
+                editAreaObject.ActiveCellColumn = col;
+                return tableArea.GetCellTextArea(row, col);
+            }
+
+            editAreaObject.ActiveCellRow = -1;
+            editAreaObject.ActiveCellColumn = -1;
+            return null;
+        }
+
+        /// <summary>
+        /// 找出 PDF 坐标落在表格的哪一格。
+        /// </summary>
+        private static bool TryHitTestTableCell(CPDFEditTableArea tableArea, Point pdfPoint, out int row, out int col)
+        {
+            row = -1;
+            col = -1;
+            if (tableArea == null)
+            {
+                return false;
+            }
+
+            for (int rowIndex = 0; rowIndex < tableArea.GetRowCount(); rowIndex++)
+            {
+                for (int colIndex = 0; colIndex < tableArea.GetColumnCount(); colIndex++)
+                {
+                    Rect cellFrame = DataConversionForWPF.CRectConversionForRect(
+                        tableArea.GetCellFrame(rowIndex, colIndex));
+                    if (cellFrame.Contains(pdfPoint))
+                    {
+                        row = rowIndex;
+                        col = colIndex;
+                        return true;
+                    }
+                }
+            }
+
+            return false;
         }
 
         /// <summary>
@@ -395,6 +990,9 @@ namespace ComPDFKit.Tool
         /// <param name="currentRenderFrame"></param>
         public void SetEditTextRect(RenderFrame currentRenderFrame)
         {
+            if (currentRenderFrame == null)
+                return;
+
             lastSelectedRect = null;
             editArea.Clear();
             hitTestRects.Clear();
@@ -455,6 +1053,14 @@ namespace ComPDFKit.Tool
 
                         editAreaRect = DataConversionForWPF.CRectConversionForRect((editArea as CPDFEditPathArea).GetClipRect());
                     }
+                    else if (editArea.Type == CPDFEditType.EditAITable)
+                    {
+                        editAreaRect = DataConversionForWPF.CRectConversionForRect(editArea.GetFrame());
+                    }
+                    else
+                    {
+                        continue;
+                    }
 
                     editAreaRect.X = (editAreaRect.X) * currentZoom;
                     editAreaRect.Y = (editAreaRect.Y) * currentZoom;
@@ -494,6 +1100,7 @@ namespace ComPDFKit.Tool
                     editAreaObject.cPDFEditPage = item.CPDFEditPageObj;
                     editAreaObject.PageIndex = item.PageIndex;
                     editAreaObject.EditAreaIndex = item.CPDFEditPageObj.GetEditAreaList().IndexOf(editArea);
+
                     editAreaObject.PageBound = item.PageBound;
                     editAreaObject.PaintRect = item.PaintRect;
 
@@ -511,6 +1118,9 @@ namespace ComPDFKit.Tool
                         case CPDFEditType.EditPath:
                             path.Add(selectedRect);
                             break;
+                        case CPDFEditType.EditAITable:
+                            text.Add(selectedRect);
+                            break;
                         default:
                             break;
                     }
@@ -527,7 +1137,13 @@ namespace ComPDFKit.Tool
             Point point = Mouse.GetPosition(this);
             if (!GetIsCropMode())
             {
-                if (editAreaObject.cPDFEditArea is CPDFEditTextArea)
+                if (editAreaObject.cPDFEditArea is CPDFEditTableArea)
+                {
+                    // 表格不支持拉伸，同上。
+                    selectedRect.SetCurrentDrawPointType(drawEditPointType);
+                    selectedRect.SetIgnorePointsAll();
+                }
+                else if (editAreaObject.cPDFEditArea is CPDFEditTextArea)
                 {
                     //Crop judgment point position
                     selectedRect.SetEditIgnorePoints(ignoreTextPoints, ignoreImagePoints, drawEditPointType);
@@ -555,7 +1171,8 @@ namespace ComPDFKit.Tool
                 if (selectText)
                 {
                     editArea.TryGetValue(lastSelectedRect, out EditAreaObject editAreaObject);
-                    if (editAreaObject.cPDFEditArea is CPDFEditTextArea)
+                    CPDFEditTextArea textArea = GetTextArea(editAreaObject);
+                    if (textArea != null)
                     {
                         Rect checkRect = selectedRect.GetDrawRect();
                         if (point.X > checkRect.Right)
@@ -576,7 +1193,7 @@ namespace ComPDFKit.Tool
                         }
                         Point startPoint = new Point(pressPoint.X - editAreaObject.PageBound.X, pressPoint.Y - editAreaObject.PageBound.Y);
                         Point endPoint = new Point(point.X - editAreaObject.PageBound.X, point.Y - editAreaObject.PageBound.Y);
-                        SelectText(editAreaObject.cPDFEditArea as CPDFEditTextArea, startPoint, endPoint);
+                        SelectText(textArea, startPoint, endPoint);
                         CleanDraw();
                     }
                 }
@@ -602,6 +1219,7 @@ namespace ComPDFKit.Tool
 
         public void DrawMoveMultiTextEdit(MultiSelectedRect selectedRect)
         {
+            if (!CanEditSelectedPages()) return;
             //Point point = Mouse.GetPosition(this);
             //if (selectedRect != null)
             //{
@@ -624,7 +1242,8 @@ namespace ComPDFKit.Tool
             if (selectedRect != null && lastSelectedRect != null)
             {
                 editArea.TryGetValue(lastSelectedRect, out EditAreaObject editAreaObject);
-                if (editAreaObject.cPDFEditArea is CPDFEditTextArea)
+                CPDFEditTextArea textArea = GetTextArea(editAreaObject);
+                if (textArea != null)
                 {
                     Rect checkRect = selectedRect.GetDrawRect();
                     if (point.X > checkRect.Right)
@@ -646,8 +1265,6 @@ namespace ComPDFKit.Tool
                     Point clickPoint = new Point(point.X - editAreaObject.PageBound.X, point.Y - editAreaObject.PageBound.Y);
                     Point zoomPoint = new Point(clickPoint.X / currentZoom, clickPoint.Y / currentZoom);
                     Point rawPoint = DpiHelper.StandardPointToPDFPoint(zoomPoint);
-                    CPDFEditTextArea textArea = editAreaObject.cPDFEditArea as CPDFEditTextArea;
-
                     List<Rect> selectLineRects = new List<Rect>();
                     if (isWord)
                     {
@@ -686,9 +1303,10 @@ namespace ComPDFKit.Tool
                 EditAreaObject editAreaObject = GetEditAreaObjectForRect(selectedRect);
                 if (editAreaObject != null)
                 {
-                    if (editAreaObject.cPDFEditArea.Type == CPDFEditType.EditText)
+                    CPDFEditTextArea textArea = GetTextArea(editAreaObject);
+                    if (textArea != null)
                     {
-                        DrawCaretVisualArea(editAreaObject.cPDFEditArea as CPDFEditTextArea);
+                        DrawCaretVisualArea(textArea);
                     }
                 }
             }
@@ -716,6 +1334,7 @@ namespace ComPDFKit.Tool
             {
                 return null;
             }
+
             if (editArea.TryGetValue(selectedRect, out EditAreaObject editAreaObject))
             {
                 return editAreaObject;
@@ -736,28 +1355,45 @@ namespace ComPDFKit.Tool
         /// <param name="PaintRect">
         /// The area to be updated
         /// </param>
-        private void DrawUpdateText(Dictionary<int, Rect> renderData, Rect PaintRect)
+        /// <returns>是否至少有一页被局部补丁接受；false 表示调用方要整页刷新兜底。</returns>
+        private bool DrawUpdateText(Dictionary<int, Rect> renderData, Rect PaintRect)
         {
+            // 渲染永远画当下状态，所以顺手就能把欠账结清：同一页时并进本次区域。这样同步编辑、
+            // Undo/Redo 补丁、延迟 flush 各条路径都一致，调用方不必知道有欠账这回事。
+            if (pendingEditRenderPage >= 0 && pendingEditRenderRect != Rect.Empty
+                && renderData.TryGetValue(pendingEditRenderPage, out Rect sameRegionRect))
+            {
+                renderData[pendingEditRenderPage] = Rect.Union(sameRegionRect, pendingEditRenderRect);
+                pendingEditRenderPage = -1;
+                pendingEditRenderRect = Rect.Empty;
+                pendingEditRenderPageBound = Rect.Empty;
+            }
+
             long traceId = PDFViewer != null
                 ? PDFViewer.BeginEditRenderBitmapTrace(renderData.Keys, "TextEdit.DrawUpdateText")
                 : 0;
             int Tag = PDFViewer.GetBackgroundTag();
             BaseLayer baseLayer = PDFViewer.GetViewForTag(Tag);
             Dictionary<int, RenderedPageData> renderedPages = new Dictionary<int, RenderedPageData>();
+            bool patched = false;
             try
             {
                 if (baseLayer != null)
                 {
-                    (baseLayer as BackgroundLayer).ReDrawBackgroundForBuffer(ActualHeight, ActualWidth, PDFViewer.GetDocument(), renderData, PaintRect, currentZoom, PDFViewer.GetDrawModes(), PDFViewer.GetPDFBackground(), true, true, renderedPages);
+                    // renderAnnot 跟随隐藏注释开关。编辑模式下注释是由 SDK 烤进页面位图的，
+                    // 这里无条件传 true，会让隐藏的注释在编辑那一刻被重新画回局部区域。
+                    (baseLayer as BackgroundLayer).ReDrawBackgroundForBuffer(ActualHeight, ActualWidth, PDFViewer.GetDocument(), renderData, PaintRect, currentZoom, PDFViewer.GetDrawModes(), PDFViewer.GetPDFBackground(), PDFViewer.GetIsShowAnnot(), true, renderedPages);
                 }
                 foreach (var kv in renderData)
                 {
                     RenderedPageData rpd;
                     if (renderedPages.TryGetValue(kv.Key, out rpd))
-                        PDFViewer.PatchEditPageCache(kv.Key, kv.Value, rpd.ImageData, rpd.Width, rpd.Height);
+                        patched |= PDFViewer.TryPatchEditPageCache(kv.Key, kv.Value, rpd.ImageData, rpd.Width, rpd.Height);
                     else
-                        PDFViewer.PatchEditPageCache(kv.Key, kv.Value);
+                        patched |= PDFViewer.TryPatchEditPageCache(kv.Key, kv.Value);
                 }
+
+                return patched;
             }
             finally
             {
@@ -814,7 +1450,7 @@ namespace ComPDFKit.Tool
             }
             foreach (var item in editArea)
             {
-                if (item.Value.cPDFEditArea == editAreaObject)
+                if (item.Value.cPDFEditArea == editAreaObject || item.Value.GetTextArea() == editAreaObject)
                 {
                     return item.Key;
                 }
@@ -831,6 +1467,44 @@ namespace ComPDFKit.Tool
         {
             MultiSelectedRect multiSelectedRect = CommonHelper.FindVisualChild<MultiSelectedRect>(PDFViewer.GetViewForTag(MultiSelectedRectViewTag));
             return multiSelectedRect;
+        }
+
+        /// <summary>
+        /// 清掉未选中路径上的蓝色虚线编辑框。
+        /// </summary>
+        /// <remarks>
+        /// 路径的编辑框只为 cachePathList 里的路径而建，所以连登记带已经画出来的框一起清；
+        /// hitTestRects 也要摘掉，否则这次点击还会命中残留的框，把路径重新选起来。
+        /// 已经选中的路径要留着：右键菜单就是冲它来的，清掉等于右键把选中态取消了。
+        /// </remarks>
+        private void CleanPathEditRects()
+        {
+            List<SelectedRect> dropRects = new List<SelectedRect>();
+            List<CPDFEditPathArea> keepPathAreas = new List<CPDFEditPathArea>();
+            foreach (KeyValuePair<SelectedRect, EditAreaObject> item in editArea)
+            {
+                if (!(item.Value?.cPDFEditArea is CPDFEditPathArea pathArea))
+                    continue;
+
+                if (item.Key == lastSelectedRect || item.Key.GetIsSelected())
+                {
+                    keepPathAreas.Add(pathArea);
+                }
+                else
+                {
+                    dropRects.Add(item.Key);
+                }
+            }
+
+            foreach (SelectedRect dropRect in dropRects)
+            {
+                dropRect.ClearDraw();
+                hitTestRects.Remove(dropRect);
+                editArea.Remove(dropRect);
+            }
+
+            cachePathList.Clear();
+            cachePathList.AddRange(keepPathAreas);
         }
 
         private void GetDrawPathList(Point point)
@@ -872,8 +1546,16 @@ namespace ComPDFKit.Tool
         /// Select
         /// </summary>
         /// <returns></returns>
-        public void DrawTextEditDownEvent(bool drawCaret = true)
+        /// <param name="hitTestPath">
+        /// 是否允许这次点击让路径进入编辑态。右键只为弹菜单，传 false，路径不应该冒出虚线框。
+        /// </param>
+        public void DrawTextEditDownEvent(bool drawCaret = true, bool hitTestPath = true)
         {
+            if (!hitTestPath)
+            {
+                CleanPathEditRects();
+            }
+
             bool tempSelectAllCharsForLine = selectAllCharsForLine;
             TextCompositionManager.RemoveTextInputHandler(this, TextInputEventHandler);
             TextCompositionManager.AddTextInputHandler(this, TextInputEventHandler);
@@ -888,9 +1570,10 @@ namespace ComPDFKit.Tool
             if (lastSelectedRect != null)
             {
                 editArea.TryGetValue(lastSelectedRect, out editAreaObject);
-                if (drawCaret && editAreaObject.cPDFEditArea is CPDFEditTextArea)
+                CPDFEditTextArea selectedTextArea = GetTextArea(editAreaObject);
+                if (drawCaret && selectedTextArea != null)
                 {
-                    (editAreaObject.cPDFEditArea as CPDFEditTextArea).ClearSelectChars();
+                    selectedTextArea.ClearSelectChars();
                     caretVisual.CleanSelectRectDraw();
                 }
             }
@@ -923,6 +1606,11 @@ namespace ComPDFKit.Tool
                 editArea.TryGetValue(rect, out EditAreaObject editObject);
                 if (pointControlType != PointControlType.None)
                 {
+                    if (editObject.cPDFEditArea is CPDFEditTableArea)
+                    {
+                        editObject.ActiveTextArea = HitTestTableCell(editObject, point);
+                    }
+
                     if (lastSelectedRect != null)
                     {
                         if (!lastSelectedRect.Equals(rect))
@@ -938,7 +1626,7 @@ namespace ComPDFKit.Tool
                                 string chars = (editAreaObject.cPDFEditArea as CPDFEditTextArea).GetAllChars();
                                 if (string.IsNullOrEmpty(chars))
                                 {
-                                    int index = editAreaObject.cPDFEditPage.GetEditAreaList().IndexOf(editAreaObject.cPDFEditArea);
+                                    int index = ResolveEditAreaIndex(editAreaObject);
                                     editAreaObject.cPDFEditPage.RemoveEditArea(index);
                                     lastSelectedRect.ClearDraw();
 
@@ -959,7 +1647,11 @@ namespace ComPDFKit.Tool
                             lastSelectedRect.DataChanged += LastSelectedRect_DataChanged;
                             if (!GetIsCropMode())
                             {
-                                if (editObject.cPDFEditArea is CPDFEditTextArea)
+                                if (editObject.cPDFEditArea is CPDFEditTableArea)
+                                {
+                                    rect.SetEditIgnorePoints(ignoreTextPoints, ignoreImagePoints, drawEditPointType, false);
+                                }
+                                else if (editObject.cPDFEditArea is CPDFEditTextArea)
                                 {
                                     rect.SetEditIgnorePoints(ignoreTextPoints, ignoreImagePoints, drawEditPointType);
                                 }
@@ -984,7 +1676,11 @@ namespace ComPDFKit.Tool
                         lastSelectedRect.DataChanged += LastSelectedRect_DataChanged;
                         if (!GetIsCropMode())
                         {
-                            if (editObject.cPDFEditArea is CPDFEditTextArea)
+                            if (editObject.cPDFEditArea is CPDFEditTableArea)
+                            {
+                                rect.SetEditIgnorePoints(ignoreTextPoints, ignoreImagePoints, drawEditPointType, false);
+                            }
+                            else if (editObject.cPDFEditArea is CPDFEditTextArea)
                             {
                                 rect.SetEditIgnorePoints(ignoreTextPoints, ignoreImagePoints, drawEditPointType);
                             }
@@ -1002,7 +1698,16 @@ namespace ComPDFKit.Tool
                     currentEditAreaObject.ControlType = pointControlType;
                     if (pointControlType == PointControlType.Body)
                     {
-                        caretVisual.SetCaretVisualArea(editObject.cPDFEditArea, currentZoom, rect.GetMaxRect(), point);
+                        CPDFEditTextArea textArea = GetTextArea(editObject);
+                        if (textArea == null)
+                        {
+                            caretVisual.StopTimer();
+                            caretVisual.CleanDraw();
+                            pressPoint = point;
+                            return;
+                        }
+
+                        caretVisual.SetCaretVisualArea(textArea, currentZoom, rect.GetMaxRect(), point);
                         if (tempSelectAllCharsForLine && !drawCaret)
                         {
                             caretVisual.SetZoom(0);
@@ -1027,9 +1732,10 @@ namespace ComPDFKit.Tool
                         caretVisual.CleanDraw();
                         if (pointControlType != PointControlType.None)
                         {
-                            if (editObject.cPDFEditArea is CPDFEditTextArea)
+                            CPDFEditTextArea textArea = GetTextArea(editObject);
+                            if (textArea != null)
                             {
-                                (editObject.cPDFEditArea as CPDFEditTextArea).SelectAllChars();
+                                textArea.SelectAllChars();
                                 selectAllCharsForLine = true;
                             }
                         }
@@ -1067,8 +1773,11 @@ namespace ComPDFKit.Tool
                     string chars = (editAreaObject.cPDFEditArea as CPDFEditTextArea).GetAllChars();
                     if (string.IsNullOrEmpty(chars))
                     {
-                        int index = editAreaObject.cPDFEditPage.GetEditAreaList().IndexOf(editAreaObject.cPDFEditArea);
-                        editAreaObject.cPDFEditPage.RemoveEditArea(index);
+                        int index = ResolveEditAreaIndex(editAreaObject);
+                        if (index >= 0)
+                        {
+                            editAreaObject.cPDFEditPage.RemoveEditArea(index);
+                        }
                         lastSelectedRect.ClearDraw();
                     }
                 }
@@ -1084,7 +1793,10 @@ namespace ComPDFKit.Tool
             {
                 cachePathList.Clear();
                 cachePathList = new List<CPDFEditPathArea>();
-                GetDrawPathList(point);
+                if (hitTestPath)
+                {
+                    GetDrawPathList(point);
+                }
             }
 
             caretVisual?.StopTimer();
@@ -1126,6 +1838,338 @@ namespace ComPDFKit.Tool
             return false;
         }
 
+        private bool TryGetSelectedTextAreas(out CPDFEditPage editPage, out int pageIndex,
+            out List<CPDFEditTextArea> textAreas)
+        {
+            editPage = null;
+            pageIndex = -1;
+            textAreas = new List<CPDFEditTextArea>();
+
+            MultiSelectedRect multiSelectedRect = CommonHelper.FindVisualChild<MultiSelectedRect>(
+                PDFViewer.GetViewForTag(MultiSelectedRectViewTag));
+            if (multiSelectedRect == null || multiSelectedRect.GetMulitSelectList().Count < 2)
+            {
+                return false;
+            }
+
+            foreach (SelectedRect selectedRect in multiSelectedRect.GetMulitSelectList())
+            {
+                EditAreaObject areaObject = GetEditAreaObjectListForRect(selectedRect);
+                if (areaObject == null && multiSelectedRect.GetRelationKey(selectedRect, out int relationPage,
+                        out int relationEditArea))
+                {
+                    areaObject = GetEditAreaObjectListForIndex(relationPage, relationEditArea);
+                }
+
+                CPDFEditTextArea textArea = areaObject?.cPDFEditArea as CPDFEditTextArea;
+                if (textArea == null || textAreas.Contains(textArea))
+                {
+                    return false;
+                }
+
+                if (editPage == null)
+                {
+                    editPage = areaObject.cPDFEditPage;
+                    pageIndex = areaObject.PageIndex;
+                }
+                else if (!ReferenceEquals(editPage, areaObject.cPDFEditPage) || pageIndex != areaObject.PageIndex)
+                {
+                    return false;
+                }
+
+                textAreas.Add(textArea);
+            }
+
+            return editPage != null && textAreas.Count >= 2;
+        }
+
+        public bool CanMergeSelectedTextAreas()
+        {
+            return CanEditSelectedPages() && TryGetSelectedTextAreas(out _, out _, out _);
+        }
+
+        public bool MergeSelectedTextAreas()
+        {
+            if (!CanEditSelectedPages()) return false;
+            if (!TryGetSelectedTextAreas(out CPDFEditPage editPage, out int pageIndex,
+                    out List<CPDFEditTextArea> textAreas))
+            {
+                return false;
+            }
+
+            CPDFEditTextArea mergedArea = editPage.MergeTextAreas(textAreas);
+            if (mergedArea == null)
+            {
+                return false;
+            }
+
+            PDFViewer.UndoManager?.AddHistory(new PDFEditHistory
+            {
+                EditPage = editPage,
+                PageIndex = pageIndex
+            });
+
+            MultiSelectedRect multiSelectedRect = CommonHelper.FindVisualChild<MultiSelectedRect>(
+                PDFViewer.GetViewForTag(MultiSelectedRectViewTag));
+            multiSelectedRect?.ClearDraw();
+            multiSelectedRect?.Children.Clear();
+            multiSelectedRect?.CleanMulitSelectedRect();
+            editAreaList.Clear();
+            editAreaMultiIndex.Clear();
+            currentEditAreaObject = null;
+            CleanEditView();
+
+            List<CPDFEditArea> refreshedAreas = editPage.GetEditAreaList();
+            SelectedEditAreaForIndex(pageIndex, refreshedAreas.Count - 1, false);
+            PDFViewer.UpdateRenderFrame(pageIndex);
+            return true;
+        }
+
+        public bool CanSplitCurrentTextArea()
+        {
+            if (currentEditAreaObject == null || !CanEditTargetPage(currentEditAreaObject.PageIndex)) return false;
+            CPDFEditTextArea textArea = currentEditAreaObject?.cPDFEditArea as CPDFEditTextArea;
+            CPDFEditPage editPage = currentEditAreaObject?.cPDFEditPage;
+            return textArea != null && editPage != null && editPage.IsMergedTextArea(textArea);
+        }
+
+        public bool SplitCurrentTextArea()
+        {
+            if (!CanSplitCurrentTextArea())
+            {
+                return false;
+            }
+
+            CPDFEditPage editPage = currentEditAreaObject.cPDFEditPage;
+            CPDFEditTextArea textArea = currentEditAreaObject.cPDFEditArea as CPDFEditTextArea;
+            int pageIndex = currentEditAreaObject.PageIndex;
+            List<CPDFEditTextArea> splitAreas = editPage.SplitMergedTextArea(textArea);
+            if (splitAreas.Count == 0)
+            {
+                return false;
+            }
+
+            PDFViewer.UndoManager?.AddHistory(new PDFEditHistory
+            {
+                EditPage = editPage,
+                PageIndex = pageIndex
+            });
+
+            currentEditAreaObject = null;
+            CleanEditView();
+            List<CPDFEditArea> refreshedAreas = editPage.GetEditAreaList();
+            int firstSplitAreaIndex = refreshedAreas.Count - splitAreas.Count;
+            SelectedEditAreaForIndex(pageIndex, firstSplitAreaIndex, false);
+            PDFViewer.UpdateRenderFrame(pageIndex);
+            return true;
+        }
+
+        public bool CanCopyCurrentTableToClipboard()
+        {
+            CPDFEditTableArea tableArea = currentEditAreaObject?.cPDFEditArea as CPDFEditTableArea;
+            return tableArea != null && tableArea.GetRowCount() > 0 && tableArea.GetColumnCount() > 0;
+        }
+
+        public bool CopyCurrentTableToClipboard()
+        {
+            if (!CanCopyCurrentTableToClipboard())
+            {
+                return false;
+            }
+
+            CPDFEditTableArea tableArea = currentEditAreaObject.cPDFEditArea as CPDFEditTableArea;
+            if (!tableArea.ExportCellsForClipboard(0, 0, tableArea.GetRowCount() - 1,
+                    tableArea.GetColumnCount() - 1, out string tsv, out string html))
+            {
+                return false;
+            }
+
+            try
+            {
+                DataObject clipboardData = new DataObject();
+                clipboardData.SetData(DataFormats.Text, tsv);
+                clipboardData.SetData(DataFormats.UnicodeText, tsv);
+                clipboardData.SetData(DataFormats.Html, html);
+                Clipboard.SetDataObject(clipboardData, true);
+                return true;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        public bool CanImportTableFromClipboard()
+        {
+            if (!CanEditTargetPage(GetPasteTargetPage())) return false;
+            if (PDFViewer?.GetDocument() == null || currentZoom <= 0)
+            {
+                return false;
+            }
+
+            try
+            {
+                return Clipboard.ContainsData(DataFormats.Html) ||
+                       Clipboard.ContainsData(DataFormats.UnicodeText) ||
+                       Clipboard.ContainsText();
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        public bool ImportTableFromClipboard()
+        {
+            if (!CanImportTableFromClipboard())
+            {
+                return false;
+            }
+
+            string tsv = string.Empty;
+            string html = string.Empty;
+            try
+            {
+                IDataObject clipboardData = Clipboard.GetDataObject();
+                if (clipboardData == null)
+                {
+                    return false;
+                }
+
+                if (clipboardData.GetDataPresent(DataFormats.Html))
+                {
+                    html = clipboardData.GetData(DataFormats.Html) as string ?? string.Empty;
+                }
+
+                if (clipboardData.GetDataPresent(DataFormats.UnicodeText))
+                {
+                    tsv = clipboardData.GetData(DataFormats.UnicodeText) as string ?? string.Empty;
+                }
+                else if (clipboardData.GetDataPresent(DataFormats.Text))
+                {
+                    tsv = clipboardData.GetData(DataFormats.Text) as string ?? string.Empty;
+                }
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+
+            if (string.IsNullOrEmpty(tsv) && string.IsNullOrEmpty(html))
+            {
+                return false;
+            }
+
+            GetClipboardTableSize(tsv, out int rowCount, out int columnCount);
+
+            Point hoverPoint = rightPressPoint;
+            rightPressPoint = new Point(-1, -1);
+            PDFViewer.GetePointToPage(hoverPoint, out RenderData renderData, out Point pagePoint);
+            if (renderData == null)
+            {
+                return false;
+            }
+
+            double pageWidth = DpiHelper.StandardNumToPDFNum(renderData.PageBound.Width / currentZoom);
+            double pageHeight = DpiHelper.StandardNumToPDFNum(renderData.PageBound.Height / currentZoom);
+            if (pageWidth <= 0 || pageHeight <= 0)
+            {
+                return false;
+            }
+
+            Point pdfPoint = DpiHelper.StandardPointToPDFPoint(
+                new Point(pagePoint.X / currentZoom, pagePoint.Y / currentZoom));
+            double tableWidth = Math.Min(100D * columnCount, pageWidth);
+            double tableHeight = Math.Min(30D * rowCount, pageHeight);
+            double tableLeft = Math.Min(Math.Max(0, pdfPoint.X), pageWidth - tableWidth);
+            double tableTop = Math.Min(Math.Max(0, pdfPoint.Y), pageHeight - tableHeight);
+            Rect tableRect = new Rect(tableLeft, tableTop, tableWidth, tableHeight);
+
+            int pageIndex = renderData.PageIndex;
+            if (!CanEditTargetPage(pageIndex, true)) return false;
+            CPDFPage page = PDFViewer.GetDocument().PageAtIndex(pageIndex);
+            CPDFEditPage editPage = page?.GetEditPage();
+            if (editPage == null || !editPage.IsValid())
+            {
+                return false;
+            }
+
+            CPDFEditTableArea tableArea = editPage.CreateNewTableArea(
+                DataConversionForWPF.RectConversionForCRect(tableRect), rowCount, columnCount);
+            if (tableArea == null)
+            {
+                return false;
+            }
+
+            if (!tableArea.ImportCellsFromClipboardData(0, 0, tsv, html))
+            {
+                editPage.Undo();
+                editPage.GetEditAreaList(true);
+                PDFViewer.UpdateRenderFrame(pageIndex);
+                return false;
+            }
+
+            GroupHistory groupHistory = new GroupHistory();
+            groupHistory.Histories.Add(new PDFEditHistory
+            {
+                EditPage = editPage,
+                PageIndex = pageIndex
+            });
+            groupHistory.Histories.Add(new PDFEditHistory
+            {
+                EditPage = editPage,
+                PageIndex = pageIndex
+            });
+            PDFViewer.UndoManager?.AddHistory(groupHistory);
+
+            List<CPDFEditArea> editAreas = editPage.GetEditAreaList(true);
+            SelectedEditAreaForIndex(pageIndex, editAreas.Count - 1, false);
+            PDFViewer.UpdateRenderFrame(pageIndex);
+            return true;
+        }
+
+        private static void GetClipboardTableSize(string tsv, out int rowCount, out int columnCount)
+        {
+            rowCount = 1;
+            columnCount = 1;
+            if (string.IsNullOrEmpty(tsv))
+            {
+                return;
+            }
+
+            string normalizedText = tsv.Replace("\r\n", "\n").Replace('\r', '\n');
+            string[] lines = normalizedText.Split('\n');
+            int parsedRows = 0;
+            int maxColumns = 0;
+            foreach (string line in lines)
+            {
+                string[] cells = line.Split('\t');
+                bool hasContent = cells.Any(cell => !string.IsNullOrEmpty(cell));
+                if (cells.Length == 1 && !hasContent)
+                {
+                    continue;
+                }
+
+                int cellsInRow = cells.Length;
+                if (hasContent)
+                {
+                    while (cellsInRow > 1 && string.IsNullOrEmpty(cells[cellsInRow - 1]))
+                    {
+                        cellsInRow--;
+                    }
+                }
+
+                parsedRows++;
+                maxColumns = Math.Max(maxColumns, cellsInRow);
+            }
+
+            if (parsedRows > 0 && maxColumns > 0)
+            {
+                rowCount = parsedRows;
+                columnCount = maxColumns;
+            }
+        }
+
         public void RightDownEvent()
         {
 
@@ -1133,6 +2177,7 @@ namespace ComPDFKit.Tool
 
         private void LastSelectedRect_DataChanged(object sender, SelectedAnnotData e)
         {
+            if (currentEditAreaObject != null && !CanEditTargetPage(currentEditAreaObject.PageIndex)) return;
             SelectedRect selectedRect = sender as SelectedRect;
             Rect rect = selectedRect.GetRect();
             Rect MaxRect = selectedRect.GetMaxRect();
@@ -1153,11 +2198,15 @@ namespace ComPDFKit.Tool
                 PDFEditHistory editHistory = new PDFEditHistory();
                 editHistory.EditPage = editAreaObject.cPDFEditPage;
                 editHistory.PageIndex = editAreaObject.PageIndex;
-                PDFViewer.UndoManager.AddHistory(editHistory);
 
                 // Update the display screen
                 Dictionary<int, Rect> keyValuePairs = new Dictionary<int, Rect>();
                 Rect NewRect = DataConversionForWPF.CRectConversionForRect(editAreaObject.cPDFEditArea.GetFrame());
+
+                // 移动前后两处都要留给 Undo/Redo，否则撤销时旧位置会留下残影。
+                editHistory.AddAffectedRect(OldRect);
+                editHistory.AddAffectedRect(NewRect);
+                PDFViewer.UndoManager.AddHistory(editHistory);
                 // Calculate the rectangle
                 OldRect.Union(NewRect);
                 OldRect.X = OldRect.X - editPadding;
@@ -1188,6 +2237,10 @@ namespace ComPDFKit.Tool
                     case CPDFEditType.EditPath:
                         path.Remove(selectedRect);
                         path.Insert(0, selectedRect);
+                        break;
+                    case CPDFEditType.EditAITable:
+                        text.Remove(selectedRect);
+                        text.Insert(0, selectedRect);
                         break;
 
                     default:
@@ -1228,16 +2281,21 @@ namespace ComPDFKit.Tool
             KeyEventArgs ke = e as KeyEventArgs;
             if (currentModel != ToolType.ContentEdit || Keyboard.Modifiers != ModifierKeys.None)
             {
+                // 这里也要清：在内容编辑之外按的键，不能把上一次的 true 留着。
+                isKeyRepeatInput = false;
                 return;
             }
+
+            isKeyRepeatInput = ke.IsRepeat;
             switch (ke.Key)
             {
                 case Key.Left:
                     if (CanMoveCaret())
                     {
-                        (currentEditAreaObject.cPDFEditArea as CPDFEditTextArea)?.GetPrevCharPlace();
-                        (currentEditAreaObject.cPDFEditArea as CPDFEditTextArea)?.ClearSelectChars();
-                        DrawCaretVisualArea(currentEditAreaObject.cPDFEditArea as CPDFEditTextArea);
+                        CPDFEditTextArea textArea = GetTextArea(currentEditAreaObject);
+                        textArea.GetPrevCharPlace();
+                        textArea.ClearSelectChars();
+                        DrawCaretVisualArea(textArea);
                         CaretVisualAreaChanged?.Invoke(null, null);
                         ke.Handled = true;
                     }
@@ -1245,9 +2303,10 @@ namespace ComPDFKit.Tool
                 case Key.Right:
                     if (CanMoveCaret())
                     {
-                        (currentEditAreaObject.cPDFEditArea as CPDFEditTextArea)?.GetNextCharPlace();
-                        (currentEditAreaObject.cPDFEditArea as CPDFEditTextArea)?.ClearSelectChars();
-                        DrawCaretVisualArea(currentEditAreaObject.cPDFEditArea as CPDFEditTextArea);
+                        CPDFEditTextArea textArea = GetTextArea(currentEditAreaObject);
+                        textArea.GetNextCharPlace();
+                        textArea.ClearSelectChars();
+                        DrawCaretVisualArea(textArea);
                         CaretVisualAreaChanged?.Invoke(null, null);
                         ke.Handled = true;
                     }
@@ -1255,9 +2314,10 @@ namespace ComPDFKit.Tool
                 case Key.Up:
                     if (CanMoveCaret())
                     {
-                        (currentEditAreaObject.cPDFEditArea as CPDFEditTextArea)?.GetUpCharPlace();
-                        (currentEditAreaObject.cPDFEditArea as CPDFEditTextArea)?.ClearSelectChars();
-                        DrawCaretVisualArea(currentEditAreaObject.cPDFEditArea as CPDFEditTextArea);
+                        CPDFEditTextArea textArea = GetTextArea(currentEditAreaObject);
+                        textArea.GetUpCharPlace();
+                        textArea.ClearSelectChars();
+                        DrawCaretVisualArea(textArea);
                         CaretVisualAreaChanged?.Invoke(null, null);
                         ke.Handled = true;
                     }
@@ -1265,9 +2325,10 @@ namespace ComPDFKit.Tool
                 case Key.Down:
                     if (CanMoveCaret())
                     {
-                        (currentEditAreaObject.cPDFEditArea as CPDFEditTextArea)?.GetDownCharPlace();
-                        (currentEditAreaObject.cPDFEditArea as CPDFEditTextArea)?.ClearSelectChars();
-                        DrawCaretVisualArea(currentEditAreaObject.cPDFEditArea as CPDFEditTextArea);
+                        CPDFEditTextArea textArea = GetTextArea(currentEditAreaObject);
+                        textArea.GetDownCharPlace();
+                        textArea.ClearSelectChars();
+                        DrawCaretVisualArea(textArea);
                         CaretVisualAreaChanged?.Invoke(null, null);
                         ke.Handled = true;
                     }
@@ -1327,7 +2388,7 @@ namespace ComPDFKit.Tool
                 return false;
             }
 
-            if (currentEditAreaObject.cPDFEditArea.Type != CPDFEditType.EditText)
+            if (GetTextArea(currentEditAreaObject) == null)
             {
                 return false;
             }
@@ -1351,10 +2412,15 @@ namespace ComPDFKit.Tool
 
         private void DeleteChars()
         {
+            if (currentEditAreaObject != null && !CanEditTargetPage(currentEditAreaObject.PageIndex)) return;
             if (currentEditAreaObject != null)
             {
-                CPDFEditTextArea textArea = currentEditAreaObject.cPDFEditArea as CPDFEditTextArea;
-                Rect OldRect = DataConversionForWPF.CRectConversionForRect(textArea.GetFrame());
+                CPDFEditTextArea textArea = GetTextArea(currentEditAreaObject);
+                if (textArea == null)
+                {
+                    return;
+                }
+                Rect OldRect = GetTextEditRefreshRect(currentEditAreaObject, textArea);
 
                 if (textArea.SelectLineRects.Count > 0)
                 {
@@ -1370,7 +2436,9 @@ namespace ComPDFKit.Tool
                     textArea.ClearSelectChars();
                 }
 
-                UpdateRender(OldRect, textArea);
+                // Delete 键走命令路径，但它的 KeyDown 同样过了 KeyInputEventHandler，
+                // 所以这里的自动重复标志也是有效的。
+                UpdateRender(OldRect, textArea, isKeyRepeatInput);
             }
         }
 
@@ -1380,39 +2448,7 @@ namespace ComPDFKit.Tool
         /// <param name="areaObject"></param>
         public void RemoveTextBlock(EditAreaObject areaObject = null)
         {
-            if (currentEditAreaObject != null && currentEditAreaObject.cPDFEditPage != null)
-            {
-                foreach (var Rect in hitTestRects)
-                {
-                    editArea.TryGetValue(Rect, out EditAreaObject editAreaObject);
-                    if (editAreaObject != currentEditAreaObject)
-                    {
-                        continue;
-                    }
-
-                    if (editAreaObject.cPDFEditArea is CPDFEditTextArea)
-                    {
-                        CPDFEditPage editPage = editAreaObject.cPDFEditPage;
-                        CPDFEditTextArea textArea = editAreaObject.cPDFEditArea as CPDFEditTextArea;
-                        int index = editAreaObject.cPDFEditPage.GetEditAreaList().IndexOf(textArea);
-                        editPage.RemoveEditArea(index);
-                        Rect.ClearDraw();
-                    }
-                }
-            }
-            else
-            {
-                if (areaObject != null && areaObject.cPDFEditPage != null)
-                {
-                    if (areaObject.cPDFEditArea is CPDFEditTextArea)
-                    {
-                        CPDFEditPage editPage = areaObject.cPDFEditPage;
-                        editPage.RemoveEditArea(areaObject.EditAreaIndex);
-                    }
-                }
-            }
-
-            SelectedEditAreaForIndex(-1, -1);
+            RemoveEditBlock(areaObject, CPDFEditType.EditText);
         }
 
         /// <summary>
@@ -1421,75 +2457,304 @@ namespace ComPDFKit.Tool
         /// <param name="areaObject"></param>
         public void RemoveImageBlock(EditAreaObject areaObject = null)
         {
-            if (currentEditAreaObject != null && currentEditAreaObject.cPDFEditPage != null)
-            {
-                foreach (var Rect in hitTestRects)
-                {
-                    editArea.TryGetValue(Rect, out EditAreaObject editAreaObject);
-                    if (editAreaObject != currentEditAreaObject)
-                    {
-                        continue;
-                    }
-
-                    if (editAreaObject.cPDFEditArea is CPDFEditImageArea)
-                    {
-                        CPDFEditPage editPage = editAreaObject.cPDFEditPage;
-                        CPDFEditImageArea imageArea = editAreaObject.cPDFEditArea as CPDFEditImageArea;
-                        int index = editAreaObject.cPDFEditPage.GetEditAreaList().IndexOf(imageArea);
-                        editPage.RemoveEditArea(index);
-                        Rect.ClearDraw();
-                    }
-                }
-            }
-            else
-            {
-                if (areaObject != null && areaObject.cPDFEditPage != null)
-                {
-                    if (areaObject.cPDFEditArea is CPDFEditImageArea)
-                    {
-                        CPDFEditPage editPage = areaObject.cPDFEditPage;
-                        editPage.RemoveEditArea(areaObject.EditAreaIndex);
-                    }
-                }
-            }
-
-            SelectedEditAreaForIndex(-1, -1);
+            RemoveEditBlock(areaObject, CPDFEditType.EditImage);
         }
 
         public void RemovePathBlock(EditAreaObject areaObject = null)
         {
-            if (currentEditAreaObject != null && currentEditAreaObject.cPDFEditPage != null)
+            RemoveEditBlock(areaObject, CPDFEditType.EditPath);
+        }
+
+        public void RemoveTableBlock(EditAreaObject areaObject = null)
+        {
+            RemoveEditBlock(areaObject, CPDFEditType.EditAITable);
+        }
+
+        /// <summary>
+        /// 删除一整块编辑区，并把它留下的界面痕迹一起清掉。
+        /// </summary>
+        /// <remarks>
+        /// 删完不再整页刷新（调用方改走局部补丁），所以这里必须自己把编辑框从各个集合里摘干净：
+        /// 留在 hitTestRects 里下一次点击就会命中一个已经不存在的 SDK 对象。
+        /// </remarks>
+        /// <returns>是否真的删掉了一块。</returns>
+        private bool RemoveEditBlock(EditAreaObject areaObject, CPDFEditType expectedType)
+        {
+            EditAreaObject targetAreaObject = areaObject ?? currentEditAreaObject;
+            if (targetAreaObject != null && !CanEditTargetPage(targetAreaObject.PageIndex)) return false;
+            if (targetAreaObject?.cPDFEditPage == null
+                || targetAreaObject.cPDFEditArea == null
+                || targetAreaObject.cPDFEditArea.Type != expectedType)
             {
-                foreach (var Rect in hitTestRects)
-                {
-                    editArea.TryGetValue(Rect, out EditAreaObject editAreaObject);
-                    if (editAreaObject != currentEditAreaObject)
-                    {
-                        continue;
-                    }
-                    if (editAreaObject.cPDFEditArea is CPDFEditPathArea)
-                    {
-                        CPDFEditPage editPage = editAreaObject.cPDFEditPage;
-                        CPDFEditPathArea pathArea = editAreaObject.cPDFEditArea as CPDFEditPathArea;
-                        int index = editAreaObject.cPDFEditPage.GetEditAreaList().IndexOf(pathArea);
-                        editPage.RemoveEditArea(index);
-                        Rect.ClearDraw();
-                    }
-                }
+                return false;
             }
-            else
+
+            List<CPDFEditArea> currentAreas = targetAreaObject.cPDFEditPage.GetEditAreaList();
+            if (currentAreas == null)
             {
-                if (areaObject != null && areaObject.cPDFEditPage != null)
-                {
-                    if (areaObject.cPDFEditArea is CPDFEditPathArea)
-                    {
-                        CPDFEditPage editPage = areaObject.cPDFEditPage;
-                        editPage.RemoveEditArea(areaObject.EditAreaIndex);
-                    }
-                }
+                return false;
+            }
+
+            // 包装对象可能已经被换过一轮，先按引用找真实下标，找不到才退回记录的下标。
+            int editAreaIndex = currentAreas.IndexOf(targetAreaObject.cPDFEditArea);
+            if (editAreaIndex < 0)
+            {
+                editAreaIndex = targetAreaObject.EditAreaIndex;
+            }
+
+            if (!targetAreaObject.cPDFEditPage.RemoveEditArea(editAreaIndex))
+            {
+                return false;
+            }
+
+            SelectedRect targetRect = editArea.FirstOrDefault(
+                item => ReferenceEquals(item.Value, targetAreaObject)).Key;
+            DetachEditAreaVisual(targetRect);
+            currentEditAreaObject = null;
+            SelectedEditAreaForIndex(-1, -1);
+            return true;
+        }
+
+        /// <summary>
+        /// 把一个编辑框从所有集合和可视树里摘掉。
+        /// </summary>
+        private void DetachEditAreaVisual(SelectedRect removedRect)
+        {
+            if (removedRect == null)
+            {
+                return;
+            }
+
+            removedRect.DataChanged -= LastSelectedRect_DataChanged;
+            removedRect.ClearDraw();
+            editArea.Remove(removedRect);
+            editAreaList.Remove(removedRect);
+            text.Remove(removedRect);
+            image.Remove(removedRect);
+            path.Remove(removedRect);
+            hitTestRects.Remove(removedRect);
+            PDFViewer.GetViewForTag(textEditTag)?.Children.Remove(removedRect);
+            if (lastSelectedRect == removedRect)
+            {
+                lastSelectedRect = null;
+            }
+        }
+
+        private static Rect GetEditAreaPdfRect(CPDFEditArea editAreaItem)
+        {
+            return editAreaItem == null || !editAreaItem.IsValid()
+                ? Rect.Empty
+                : DataConversionForWPF.CRectConversionForRect(editAreaItem.GetFrame());
+        }
+
+        /// <summary>
+        /// 试着只重渲 Undo/Redo 影响的那一块，替代整页刷新。
+        /// </summary>
+        /// <remarks>
+        /// 补哪儿完全由历史自己说了算：EditRect 是记历史那一刻算好的"操作前 ∪ 操作后"，
+        /// 撤销和重做补的是同一块。不去追踪 SDK 的编辑区对象——Undo 走完 native 会换掉
+        /// 包装对象、改掉下标，还可能把对象重新追加到列表末尾，按身份认必然认错。
+        ///
+        /// 像素补完还要重建编辑框：局部补丁不触发 DrawChanged，没有这一步，撤销回来的块
+        /// 没有框，被撤销掉的块反而留着一个指向已释放对象的框。
+        /// </remarks>
+        /// <returns>false 表示调用方要整页刷新兜底。</returns>
+        internal bool TryPatchContentEditHistory(IHistory history, out string reason)
+        {
+            if (IsMulitiPDFEditSelected())
+            {
+                reason = "MultiSelection";
+                return false;
+            }
+
+            Rect patchRect = Rect.Empty;
+            int patchPageIndex = -1;
+            CollectPDFEditHistoryRects(history, ref patchRect, ref patchPageIndex);
+            if (patchPageIndex < 0 || patchRect.IsEmpty || patchRect.Width <= 0 || patchRect.Height <= 0)
+            {
+                reason = "NoHistoryEditRect";
+                return false;
+            }
+
+            if (!UpdateEditAreaRender(patchPageIndex, patchRect))
+            {
+                reason = string.Format("EditPatchMiss rect={0} page={1}",
+                    FormatRect(patchRect), patchPageIndex);
+                return false;
+            }
+
+            RebuildEditVisualAfterHistoryPatch();
+            reason = string.Format("Patched rect={0} patch={1} page={2}",
+                FormatRect(patchRect), FormatRect(lastEditPatchRect), patchPageIndex);
+            return true;
+        }
+
+        /// <summary>
+        /// 局部补丁之后重建编辑框，并把选中态放回原来那一块。
+        /// </summary>
+        private void RebuildEditVisualAfterHistoryPatch()
+        {
+            // 手上的包装对象可能已经失效，先丢掉，让 SetEditTextRect 从 SDK 重新取一遍。
+            currentEditAreaObject = null;
+            SetEditTextRect(PDFViewer.CurrentRenderFrame);
+            if (selectedEditPageIndex < 0 || selectedEditAreaIndex < 0)
+            {
+                return;
+            }
+
+            // 选中的块可能刚被撤销掉了，那就连选中态一起收掉。
+            bool selectedAreaAlive = editArea.Values.Any(
+                item => item.PageIndex == selectedEditPageIndex && item.EditAreaIndex == selectedEditAreaIndex);
+            if (selectedAreaAlive)
+            {
+                DrawSelectedEditAreaForIndex();
+                return;
             }
 
             SelectedEditAreaForIndex(-1, -1);
+            CaretVisual caretVisual = CommonHelper.FindVisualChild<CaretVisual>(PDFViewer.GetViewForTag(textEditTag));
+            caretVisual?.StopTimer();
+            caretVisual?.CleanDraw();
+        }
+
+        /// <summary>
+        /// 把一次 Undo/Redo 走没走局部补丁、为什么没走，写进 render_stats.log。
+        /// </summary>
+        internal static void WriteContentEditHistoryLog(UndoAction action, IHistory history,
+            ToolType mode, bool localPatch, string reason)
+        {
+            if (!CPDFViewer.EnableLog)
+            {
+                return;
+            }
+
+            string line = string.Format(
+                "[{0}] [EditUndoRedo] action={1} history={2} mode={3} localPatch={4} fullPageRefresh={5} reason={6}",
+                DateTime.Now.ToString("HH:mm:ss.fff"),
+                action,
+                history?.GetType().Name ?? "null",
+                mode,
+                localPatch,
+                !localPatch,
+                reason ?? "Unknown");
+            System.Diagnostics.Trace.WriteLine(line);
+            try
+            {
+                string logPath = System.IO.Path.Combine(
+                    AppDomain.CurrentDomain.BaseDirectory, "render_stats.log");
+                System.IO.File.AppendAllText(logPath, line + Environment.NewLine);
+            }
+            catch
+            {
+            }
+        }
+
+        /// <summary>
+        /// 把一条历史（含分组）里记下的受影响区域并成一块。
+        /// </summary>
+        /// <remarks>
+        /// 跨页时放弃：局部补丁一次只补一页，多页交给整页刷新。
+        /// </remarks>
+        private static void CollectPDFEditHistoryRects(IHistory history, ref Rect unionRect, ref int pageIndex)
+        {
+            if (history is PDFEditHistory editHistory)
+            {
+                if (editHistory.EditRect.IsEmpty || editHistory.PageIndex < 0)
+                {
+                    return;
+                }
+
+                if (pageIndex < 0)
+                {
+                    pageIndex = editHistory.PageIndex;
+                }
+                else if (pageIndex != editHistory.PageIndex)
+                {
+                    unionRect = Rect.Empty;
+                    pageIndex = -1;
+                    return;
+                }
+
+                unionRect = unionRect.IsEmpty ? editHistory.EditRect : Rect.Union(unionRect, editHistory.EditRect);
+                return;
+            }
+
+            GroupHistory groupHistory = history as GroupHistory;
+            if (groupHistory?.Histories == null)
+            {
+                return;
+            }
+
+            foreach (IHistory childHistory in groupHistory.Histories)
+            {
+                CollectPDFEditHistoryRects(childHistory, ref unionRect, ref pageIndex);
+            }
+        }
+
+        /// <summary>
+        /// 取走并清掉"上一次 Undo/Redo 已经局部补过"的标记。
+        /// </summary>
+        /// <returns>true 表示画面已经更新，调用方不必再整页刷新。</returns>
+        public bool ConsumeContentEditHistoryPatch()
+        {
+            bool patched = lastContentEditHistoryPatched;
+            lastContentEditHistoryPatched = false;
+            return patched;
+        }
+
+        /// <summary>
+        /// 只重渲页面上的一块区域，不走整页刷新。
+        /// </summary>
+        /// <returns>补丁是否被接受；false 表示调用方要整页刷新兜底。</returns>
+        private bool UpdateEditAreaRender(EditAreaObject areaObject, Rect updateRect)
+        {
+            return areaObject == null
+                ? false
+                : UpdateEditAreaRender(areaObject.PageIndex, updateRect, areaObject.PageBound);
+        }
+
+        /// <summary>
+        /// 没有 EditAreaObject 时按页号打局部补丁，页面范围从当前渲染帧取。
+        /// </summary>
+        private bool UpdateEditAreaRender(int pageIndex, Rect updateRect)
+        {
+            RenderData renderData = PDFViewer.GetCurrentRenderPageForIndex(pageIndex);
+            return renderData == null
+                ? false
+                : UpdateEditAreaRender(pageIndex, updateRect, renderData.PageBound);
+        }
+
+        private bool UpdateEditAreaRender(int pageIndex, Rect updateRect, Rect pageBound)
+        {
+            if (updateRect.IsEmpty || pageBound.Width <= 0 || pageBound.Height <= 0)
+            {
+                return false;
+            }
+
+            updateRect.X = updateRect.X - editPadding;
+            updateRect.Y = updateRect.Y - editPadding;
+            updateRect.Width = updateRect.Width + editPadding * 2;
+            updateRect.Height = updateRect.Height + editPadding * 2;
+
+            Rect pagePdfRect = new Rect(0, 0, pageBound.Width / currentZoom * 72.0 / 96.0, pageBound.Height / currentZoom * 72.0 / 96.0);
+            updateRect.Intersect(pagePdfRect);
+            if (updateRect == Rect.Empty)
+            {
+                return false;
+            }
+
+            lastEditPatchRect = updateRect;
+            lastEditPatchPage = pageIndex;
+            Dictionary<int, Rect> renderData = new Dictionary<int, Rect>();
+            renderData[pageIndex] = updateRect;
+            return DrawUpdateText(renderData, pageBound);
+        }
+
+        private static string FormatRect(Rect rect)
+        {
+            return rect.IsEmpty
+                ? "empty"
+                : string.Format("({0:F1},{1:F1},{2:F1}x{3:F1})", rect.X, rect.Y, rect.Width, rect.Height);
         }
 
         public void CleanEditView()
@@ -1505,6 +2770,30 @@ namespace ComPDFKit.Tool
 
         public void SetText(string content)
         {
+            if (currentEditAreaObject == null || !CanEditTargetPage(currentEditAreaObject.PageIndex, true)) return;
+            // 按住不放的退格直接同步执行，不过 DelayThread。
+            //
+            // DelayThread 是为输入法攒批设计的：IME 一个字一个字地给，要凑齐再交给底层。退格没有
+            // 这个需要（本来就是一键一次），而且攒批反而是错的：DelaySetText 只认单独的 "\b"，
+            // 攒成 "\b\b" 会掉进 else 分支，被 InsertText 当成内容写进页面。只是那 10ms 窗口比
+            // 自动重复间隔短，这一批实际从未形成，缺陷一直没暴露。
+            //
+            // 代价是实打实的：一个线程池任务 + Thread.Sleep(10) + 一次阻塞的 Dispatcher.Invoke。
+            // 每次退格的实际工作约 2.7ms，而自动重复间隔约 31ms，所以这不限制吞吐，但给"按键到
+            // 重绘"固定加了 10ms 以上的延迟。反复点按时它藏在约 100ms 的间隔里，按住就藏不住。
+            //
+            // 直通不改变任何语义：一次退格、一条历史、一次重绘，与反复点按各调一次 DelaySetText
+            // 完全相同。
+            //
+            // 只在没有待处理内容时直通：builder 非空说明 DelayThread 还攥着没交出去的 IME 字符，
+            // 插队会把退格排到它们前面。
+            if (content == "\b" && isKeyRepeatInput
+                && (delayTextBuilder == null || delayTextBuilder.Length == 0))
+            {
+                DelaySetText(content);
+                return;
+            }
+
             Interlocked.Increment(ref delayCount);
             if (delayTextBuilder == null || delayTextBuilder.Length == 0)
             {
@@ -1553,6 +2842,7 @@ namespace ComPDFKit.Tool
         /// <param name="content"></param>
         private void DelaySetText(string content)
         {
+            if (currentEditAreaObject != null && !CanEditTargetPage(currentEditAreaObject.PageIndex)) return;
             if (content == string.Empty || currentEditAreaObject == null || currentEditAreaObject.cPDFEditPage == null || content == "\u001b")
             {
                 return;
@@ -1560,11 +2850,11 @@ namespace ComPDFKit.Tool
             PDFEditHistory editHistory = new PDFEditHistory();
             editHistory.EditPage = currentEditAreaObject.cPDFEditPage;
             editHistory.PageIndex = currentEditAreaObject.PageIndex;
-            CPDFEditTextArea textArea = currentEditAreaObject.cPDFEditArea as CPDFEditTextArea;
+            CPDFEditTextArea textArea = GetTextArea(currentEditAreaObject);
             if (textArea == null)
                 return;
 
-            Rect OldRect = DataConversionForWPF.CRectConversionForRect(textArea.GetFrame());
+            Rect OldRect = GetTextEditRefreshRect(currentEditAreaObject, textArea);
             GroupHistory groupHistory = new GroupHistory();
             if (content == "\b")
             {
@@ -1596,15 +2886,36 @@ namespace ComPDFKit.Tool
             {
                 textArea.ClearSelectChars();
             }
-            UpdateRender(OldRect, textArea);
+            // 自动重复时把画面刷新延后；删除本身和历史入栈仍逐键同步。单次点按照旧立即渲染。
+            UpdateRender(OldRect, textArea, isKeyRepeatInput);
             if (PDFViewer != null && PDFViewer.UndoManager != null)
             {
+                // 输入前后的文字块范围，撤销/重做只需要重画这一块。
+                Rect textAreaRectAfter = GetTextEditRefreshRect(currentEditAreaObject, textArea);
+                foreach (IHistory item in groupHistory.Histories)
+                {
+                    PDFEditHistory textHistory = item as PDFEditHistory;
+                    if (textHistory == null)
+                    {
+                        continue;
+                    }
+
+                    textHistory.AddAffectedRect(OldRect);
+                    textHistory.AddAffectedRect(textAreaRectAfter);
+                }
+
                 PDFViewer.UndoManager.AddHistory(groupHistory);
             }
-            DrawCaretVisualArea(textArea);
+
+            // 兜底：UpdateRender 提前 return、没画光标的那些路径。已排了延迟 flush 时不画——
+            // 它会在渲染落地时自己画，这里再画一次又会让光标跑到文字前面。
+            if (!pendingEditRenderScheduled)
+            {
+                DrawCaretVisualArea(textArea);
+            }
         }
 
-        public void UpdateRender(Rect oldRect, CPDFEditArea newTextArea)
+        public void UpdateRender(Rect oldRect, CPDFEditArea newTextArea, bool deferRender = false)
         {
             if (currentEditAreaObject == null)
             {
@@ -1616,8 +2927,7 @@ namespace ComPDFKit.Tool
                 return;
             }
 
-            Dictionary<int, Rect> keyValuePairs = new Dictionary<int, Rect>();
-            Rect NewRect = DataConversionForWPF.CRectConversionForRect(newTextArea.GetFrame());
+            Rect NewRect = GetTextEditRefreshRect(currentEditAreaObject, newTextArea);
 
             // Calculate the rectangle
             oldRect.Union(NewRect);
@@ -1629,7 +2939,8 @@ namespace ComPDFKit.Tool
             var e = editArea.GetEnumerator();
             while (e.MoveNext())
             {
-                if (e.Current.Value.cPDFEditArea.Equals(newTextArea))
+                if (e.Current.Value.cPDFEditArea.Equals(newTextArea) ||
+                    e.Current.Value.GetTextArea() == newTextArea)
                 {
                     currentEditAreaObject = e.Current.Value;
                 }
@@ -1645,17 +2956,180 @@ namespace ComPDFKit.Tool
                 return;
             }
 
+            if (deferRender)
+            {
+                // 光标和选框也跟着 flush 走——画面落后一批而光标逐键更新的话，光标会跑到还没
+                // 消失的文字前面。
+                QueueDeferredEditRender(currentEditAreaObject.PageIndex, oldRect, currentEditAreaObject.PageBound);
+                pendingEditRenderArea = newTextArea;
+                return;
+            }
+
+            // DrawUpdateText 自己会把欠下的延迟区域并进来。
+            Dictionary<int, Rect> keyValuePairs = new Dictionary<int, Rect>();
             keyValuePairs.Add(currentEditAreaObject.PageIndex, oldRect);
             DrawUpdateText(keyValuePairs, currentEditAreaObject.PageBound);
-            UpdateSelectRect(newTextArea);
+            UpdateSelectRect(currentEditAreaObject.cPDFEditArea);
             if (newTextArea.Type == CPDFEditType.EditText)
             {
                 DrawCaretVisualArea(newTextArea as CPDFEditTextArea);
             }
         }
 
+        /// <summary>
+        /// 累积延迟刷新的区域，并保证已排了一次 flush。
+        /// </summary>
+        /// <remarks>
+        /// 用 Background 优先级：按键（输入优先级）先处理，刷新在空隙里跑，执行时渲染当下状态。
+        /// </remarks>
+        private void QueueDeferredEditRender(int pageIndex, Rect regionRect, Rect pageBound)
+        {
+            if (pendingEditRenderPage >= 0 && pendingEditRenderPage != pageIndex)
+            {
+                // 欠着另一页——先结清。删除不会跨页，这是兜底而非常规路径。
+                FlushDeferredEditRender();
+            }
+
+            pendingEditRenderPage = pageIndex;
+            pendingEditRenderPageBound = pageBound;
+            pendingEditRenderRect = pendingEditRenderRect == Rect.Empty
+                ? regionRect
+                : Rect.Union(pendingEditRenderRect, regionRect);
+
+            if (!pendingEditRenderScheduled)
+            {
+                pendingEditRenderScheduled = true;
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    pendingEditRenderScheduled = false;
+                    FlushDeferredEditRender();
+                }), DispatcherPriority.Background);
+            }
+        }
+
+        /// <summary>
+        /// 立刻渲染欠下的区域，再把光标和选框更新到与之一致的状态。没有欠账时什么都不做。
+        /// </summary>
+        private void FlushDeferredEditRender()
+        {
+            if (pendingEditRenderPage < 0 || pendingEditRenderRect == Rect.Empty)
+            {
+                // 已经被别的渲染结清了（DrawUpdateText 会并进去），顺带丢掉过期的视觉引用。
+                pendingEditRenderArea = null;
+                return;
+            }
+
+            int pageIndex = pendingEditRenderPage;
+            Rect regionRect = pendingEditRenderRect;
+            Rect pageBound = pendingEditRenderPageBound;
+            CPDFEditArea visualArea = pendingEditRenderArea;
+            pendingEditRenderPage = -1;
+            pendingEditRenderRect = Rect.Empty;
+            pendingEditRenderPageBound = Rect.Empty;
+            pendingEditRenderArea = null;
+
+            Dictionary<int, Rect> renderData = new Dictionary<int, Rect>();
+            renderData[pageIndex] = regionRect;
+            DrawUpdateText(renderData, pageBound);
+
+            // 判等要带上单元格这一层：AI 表格里 visualArea 是单元格的文字区，而选中对象持有的是
+            // 整张表，只比 cPDFEditArea 会判不相等、延迟路径下选框就永远不更新。选框本身仍按
+            // cPDFEditArea 画（表格画整表边界），与同步路径一致。
+            if (visualArea != null && currentEditAreaObject != null
+                && (currentEditAreaObject.cPDFEditArea == visualArea
+                    || currentEditAreaObject.GetTextArea() == visualArea))
+            {
+                UpdateSelectRect(currentEditAreaObject.cPDFEditArea);
+                if (visualArea.Type == CPDFEditType.EditText)
+                {
+                    DrawCaretVisualArea(visualArea as CPDFEditTextArea);
+                }
+            }
+        }
+
+        private static Rect GetTextEditRefreshRect(EditAreaObject editAreaObject, CPDFEditArea textArea)
+        {
+            CPDFEditArea refreshArea = editAreaObject?.cPDFEditArea is CPDFEditTableArea
+                ? editAreaObject.cPDFEditArea
+                : textArea;
+            return DataConversionForWPF.CRectConversionForRect(refreshArea.GetFrame());
+        }
+
+        /// <summary>
+        /// 求编辑区在所属页里的下标。
+        /// </summary>
+        /// <remarks>
+        /// IndexOf 按引用比较，而 GetEditAreaList 每次重建列表都会为同一个 native 区域换一批新的
+        /// 包装对象，工具层手上的那个实例就可能不在列表里——实测空文字块删不掉正是因为这里返回
+        /// -1。匹配不上时退回记录下来的 EditAreaIndex，并校验它确实指向同一个区域。
+        /// </remarks>
+        private static int ResolveEditAreaIndex(EditAreaObject areaObject)
+        {
+            if (areaObject?.cPDFEditPage == null || areaObject.cPDFEditArea == null)
+                return -1;
+
+            List<CPDFEditArea> editAreas = areaObject.cPDFEditPage.GetEditAreaList();
+            if (editAreas == null)
+                return -1;
+
+            int index = editAreas.IndexOf(areaObject.cPDFEditArea);
+            if (index >= 0)
+                return index;
+
+            index = areaObject.EditAreaIndex;
+            if (index < 0 || index >= editAreas.Count)
+                return -1;
+
+            return editAreas[index] != null && editAreas[index].Type == areaObject.cPDFEditArea.Type ? index : -1;
+        }
+
+        /// <summary>
+        /// 删除当前选中的空文字块，返回是否删除了。
+        /// </summary>
+        /// <remarks>
+        /// 已有的空块清理都挂在"点中另一个编辑块"和"点到空白处取消选中"这两条选中态切换的路上。
+        /// 在"添加文字"模式下点空白处走的是创建流程，两条都到不了，于是连续点几下就留下一串空框。
+        /// 这里在开始下一次创建前补上同样的清理。
+        ///
+        /// 与那两处一样不记 Undo：空块没有内容，创建时那条历史由后续操作自行覆盖。
+        /// </remarks>
+        private bool RemoveSelectedEmptyTextArea()
+        {
+            // currentEditAreaObject 不能用：DrawTextEditDownEvent 在本次鼠标按下的更早一步就把它
+            // 清成了 null，而 DrawTest 由工具管理器在那之后才调到。选中框仍然指向上一个块。
+            EditAreaObject areaObject = currentEditAreaObject;
+            if (areaObject == null && lastSelectedRect != null)
+            {
+                editArea.TryGetValue(lastSelectedRect, out areaObject);
+            }
+
+            CPDFEditTextArea textArea = areaObject?.cPDFEditArea as CPDFEditTextArea;
+            if (areaObject?.cPDFEditPage == null || textArea == null || !textArea.IsValid())
+                return false;
+
+            if (!string.IsNullOrEmpty(textArea.GetAllChars()))
+                return false;
+
+            int removeIndex = ResolveEditAreaIndex(areaObject);
+            if (removeIndex < 0 || !areaObject.cPDFEditPage.RemoveEditArea(removeIndex))
+                return false;
+
+            lastSelectedRect?.ClearDraw();
+            lastSelectedRect = null;
+            currentEditAreaObject = null;
+            SelectedEditAreaForIndex(-1, -1);
+            return true;
+        }
+
         public void DrawTest(Rect maxRect, int index)
         {
+            if (!CanEditTargetPage(index, true)) return;
+            // 先删掉上一个空块，再按 SDK 的当前状态重建编辑框。重建这一步同样不能省：本次点击
+            // 更早的 DrawTextEditDownEvent 也会删空块，但它只 ClearDraw 不重建，删掉的区域会在
+            // 图层和字典里留下一个孤儿框——连续点几下就是一串空框。重建只读编辑区，不重渲页面。
+            RemoveSelectedEmptyTextArea();
+            SetEditTextRect(PDFViewer.CurrentRenderFrame);
+
             SelectedRect selectedRect = new SelectedRect(GetDefaultDrawParam(), SelectedType.PDFEdit);
             selectedRect.SetEditPen(editPen, editHoverPen);
             selectedRect.SetDrawMoveType(DrawMoveType.kReferenceLine);
@@ -1709,6 +3183,7 @@ namespace ComPDFKit.Tool
             else
             {
                 Point point = Mouse.GetPosition(this);
+                UpdateHoverTableCell(point);
 
                 // No edit box clicked
                 if (lastHoverRect != null)
@@ -1865,6 +3340,7 @@ namespace ComPDFKit.Tool
 
         public bool DrawEndTest()
         {
+            if (!CanEditTargetPage(pageindex, true)) return false;
             BaseLayer customizeLayer = PDFViewer.GetViewForTag(textEditTag);
             if (operateChildrenIndex > 0 && operateChildrenIndex < customizeLayer.Children.Count)
             {
@@ -1897,6 +3373,14 @@ namespace ComPDFKit.Tool
                     textEditParam.FontColor = new byte[3] { 0, 0, 0 };
                 }
 
+                // 点击创建给出的是零尺寸临时矩形，先给 SDK 一个最小的文字尺寸；
+                // 随后的 InsertText("") 会把它扩展成空文字块的默认大小。
+                double minimumTextSize = Math.Max(textEditParam.FontSize, 1);
+                if (PDFRect.Width <= 0)
+                    PDFRect.Width = minimumTextSize;
+                if (PDFRect.Height <= 0)
+                    PDFRect.Height = minimumTextSize;
+
                 RotateTransform rotateItem = new RotateTransform();
                 rotateItem.Angle = -docPage.Rotation * 90;
                 rotateItem.CenterX = PDFRect.X + PDFRect.Width / 2;
@@ -1928,10 +3412,47 @@ namespace ComPDFKit.Tool
                         textEditParam.TextAlign
                         );
                 }
+
+                // 两次创建都失败时把临时选框清掉再退出，否则它会留在图层上、且
+                // operateChildrenIndex 仍指向它。
+                if (textArea == null)
+                {
+                    customizeLayer.Children.Remove(selectedRect);
+                    operateChildrenIndex = -1;
+                    return false;
+                }
+
                 textArea.Rotate(docPage.Rotation * 90);
                 textArea.SetReadingOrder(textEditParam.ReadingOrder);
                 // Adjust the size of the creation box for the empty state, so the undo/redo needs to be performed one more time below.
                 textArea.InsertText("");
+
+                // 用 SDK 返回的实际下标，而不是创建前预估的 textEditParam.EditIndex：
+                // InsertText("") 之后列表内容可能与预估不一致，错下标会绑到别的区域上。
+                List<CPDFEditArea> editAreaListAfterCreate = EditPage.GetEditAreaList(true);
+                int createdEditAreaIndex = editAreaListAfterCreate.Count - 1;
+                if (createdEditAreaIndex < 0)
+                {
+                    customizeLayer.Children.Remove(selectedRect);
+                    operateChildrenIndex = -1;
+                    return false;
+                }
+
+                // 必须绑列表里的那个实例，而不是 CreateNewTextArea 返回的 textArea：上面这次
+                // GetEditAreaList(true) 已经重建了整张列表，同一个 native 区域换了新的包装对象。
+                // 绑错实例的话，之后所有 IndexOf 都返回 -1——空块删不掉、索引也调不了。
+                CPDFEditTextArea createdTextArea = editAreaListAfterCreate[createdEditAreaIndex] as CPDFEditTextArea ?? textArea;
+
+                // 先按创建矩形摆一次选框，UpdateSelectRect 再按 SDK 扩展后的实际尺寸校正。
+                Rect fallbackRect = PDFRect;
+                fallbackRect.X *= currentZoom;
+                fallbackRect.Y *= currentZoom;
+                fallbackRect.Width *= currentZoom;
+                fallbackRect.Height *= currentZoom;
+                fallbackRect = DpiHelper.PDFRectToStandardRect(fallbackRect);
+                fallbackRect.X += MaxRect.X;
+                fallbackRect.Y += MaxRect.Y;
+                selectedRect.SetRect(fallbackRect, currentZoom);
 
                 GroupHistory groupHistory = new GroupHistory();
                 PDFEditHistory pDFEditHistory = new PDFEditHistory();
@@ -1945,11 +3466,36 @@ namespace ComPDFKit.Tool
                 groupHistory.Histories.Add(pDFEditHistory1);
                 PDFViewer.UndoManager.AddHistory(groupHistory);
 
-                defaultSettingParam.SetPDFEditParamm(textEditParam);
+                defaultSettingParam.SetPDFEditParam(textEditParam);
 
-                customizeLayer.Children.Remove(selectedRect);
-                SelectedEditAreaForIndex(pageindex, textEditParam.EditIndex);
-                PDFViewer.UpdateRenderFrame(pageindex);
+                // 新建的文字块是空的，页面像素没有任何变化，这里刷新只会让该页纹理和页面缓存
+                // 失效、白跑一次整页光栅化并闪一下。真正要刷新的是第一次输入文字，那条路径走
+                // DrawUpdateText，已经是局部补丁。
+                //
+                // 但选框原本是靠那次刷新触发的整体重建顺带产生的，所以改为把创建用的那个
+                // SelectedRect 直接绑到新建的编辑区上，空文字块也能立刻显示选框。
+                EditAreaObject newTextAreaObject = new EditAreaObject
+                {
+                    ControlType = PointControlType.Body,
+                    cPDFEditArea = createdTextArea,
+                    cPDFEditPage = EditPage,
+                    PageIndex = pageindex,
+                    EditAreaIndex = createdEditAreaIndex,
+                    PageBound = MaxRect,
+                    PaintRect = MaxRect
+                };
+                editArea[selectedRect] = newTextAreaObject;
+                text.Add(selectedRect);
+                hitTestRects.Add(selectedRect);
+                selectedRect.SetShowCreatTextRect(false);
+                selectedRect.SetRectPadding(5);
+                selectedRect.SetEditIgnorePoints(ignoreTextPoints, ignoreImagePoints, drawEditPointType);
+                // 同步 InsertText("") 之后由 SDK 扩展出的默认框尺寸。
+                UpdateSelectRect(createdTextArea);
+                operateChildrenIndex = -1;
+                SelectedEditAreaForIndex(pageindex, createdEditAreaIndex);
+                DrawSelectedEditAreaForIndex();
+
                 return true;
             }
 
@@ -1958,6 +3504,7 @@ namespace ComPDFKit.Tool
 
         public bool MoveEditArea(Point moveOffset)
         {
+            if (!CanEditSelectedPages()) return false;
             EditAreaObject areaObj = currentEditAreaObject;
 
             if (PDFViewer == null || GetToolType() != ToolType.ContentEdit)
@@ -2056,6 +3603,22 @@ namespace ComPDFKit.Tool
                         rect = DataConversionForWPF.CRectConversionForRect((editArea as CPDFEditPathArea).GetClipRect());
                     }
                 }
+                else if (editArea.Type == CPDFEditType.EditAITable)
+                {
+                    rect = DataConversionForWPF.CRectConversionForRect(editArea.GetFrame());
+                }
+
+                // 类型被 contentEditType 过滤掉时 rect 仍是默认值，按它摆位会把选框缩成零尺寸。
+                if (rect.Width <= 0 || rect.Height <= 0)
+                {
+                    return;
+                }
+
+                // 选框刚按 SDK 的最新范围摆过，追踪值跟着走一遍，下次 Undo 才有正确的旧范围。
+                if (currentEditAreaObject != null
+                    && ReferenceEquals(currentEditAreaObject.cPDFEditArea, editArea))
+                {
+                }
 
                 rect.X = (rect.X) * currentZoom;
                 rect.Y = (rect.Y) * currentZoom;
@@ -2116,6 +3679,10 @@ namespace ComPDFKit.Tool
             Point cursorPoint = DataConversionForWPF.CPointConversionForPoint(cursorCPoint);
             Point pointHigh = DataConversionForWPF.CPointConversionForPoint(highCpoint);
             caretVisual.SetCaretVisualArea(cursorPoint, pointHigh);
+
+            // 编辑表格单元格时把这一格框出来：表格的编辑框圈的是整张表，光标落在哪一格
+            // 单看编辑框分辨不出来。非表格（或没有选中单元格）时传空矩形，等于不画。
+            caretVisual.SetActiveCellRect(GetActiveTableCellViewRect());
 
             textArea.GetLastSelectChars();
             List<Rect> SelectLineRects = new List<Rect>();
@@ -2183,7 +3750,7 @@ namespace ComPDFKit.Tool
         {
             EditAreaObject areaObj = currentEditAreaObject;
 
-            if (areaObj == null || !(areaObj.cPDFEditArea is CPDFEditTextArea))
+            if (areaObj == null || GetTextArea(areaObj) == null)
             {
                 return;
             }
@@ -2192,7 +3759,7 @@ namespace ComPDFKit.Tool
                 return;
             }
 
-            CPDFEditTextArea textArea = areaObj.cPDFEditArea as CPDFEditTextArea;
+            CPDFEditTextArea textArea = GetTextArea(areaObj);
 
             switch (editingLocation)
             {
@@ -2253,7 +3820,7 @@ namespace ComPDFKit.Tool
             }
             else
             {
-                DrawCaretVisualArea(currentEditAreaObject.cPDFEditArea as CPDFEditTextArea);
+                DrawCaretVisualArea(textArea);
                 rawHitPos = cursorPoint;
             }
 
@@ -2283,6 +3850,37 @@ namespace ComPDFKit.Tool
         public EditAreaObject CurrentEditAreaObject()
         {
             return currentEditAreaObject;
+        }
+
+        public CPDFEditTextArea GetCurrentTextArea()
+        {
+            return currentEditAreaObject?.GetTextArea();
+        }
+
+        /// <summary>
+        /// 当前选中的内容编辑对象及其所在页：表格单元格返回单元格里的文字区，其余返回区域本身。
+        /// </summary>
+        /// <remarks>
+        /// 区域和页号取自同一个 EditAreaObject。此前调用方按"页号取自选中框的反查、区域取自
+        /// GetCurrentTextArea()"两个来源各取一半，两者不同步时页号是 -1 而区域非空，调用方拿
+        /// -1 去 PageAtIndex 得到 null，随即空引用。
+        /// </remarks>
+        public CPDFEditArea GetSelectedEditArea(out int pageIndex)
+        {
+            EditAreaObject areaObject = currentEditAreaObject;
+            if (areaObject == null && lastSelectedRect != null)
+            {
+                editArea.TryGetValue(lastSelectedRect, out areaObject);
+            }
+
+            if (areaObject == null || areaObject.cPDFEditArea == null)
+            {
+                pageIndex = -1;
+                return null;
+            }
+
+            pageIndex = areaObject.PageIndex;
+            return areaObject.GetTextArea() ?? areaObject.cPDFEditArea;
         }
 
         #region FrameSelect
@@ -2475,6 +4073,7 @@ namespace ComPDFKit.Tool
         #region Multiple selection alignment
         public void SetPDFEditAlignment(AlignModes align)
         {
+            if (!CanEditSelectedPages()) return;
             List<CPDFEditArea> editAreaObjectlist = new List<CPDFEditArea>();
             MultiSelectedRect multiSelectedRect = CommonHelper.FindVisualChild<MultiSelectedRect>(PDFViewer.GetViewForTag(MultiSelectedRectViewTag));
             if (multiSelectedRect == null || multiSelectedRect.Children.Count <= 1 || align == AlignModes.AlignNone)
@@ -2563,7 +4162,9 @@ namespace ComPDFKit.Tool
             CPDFDocument cPDFDocument = GetCPDFViewer().GetDocument();
             CPDFPage cPDFPage = cPDFDocument.PageAtIndex(multiPage);
             CPDFEditPage cPDFEditPage = cPDFPage.GetEditPage();
-            cPDFEditPage.BeginEdit(CPDFEditType.EditText | CPDFEditType.EditImage | CPDFEditType.EditPath);
+            // The selected areas come from the page the viewer prepared; beginning editing again
+            // would wait for AI or, under another type, invalidate the areas being aligned.
+            if (!CanEditTargetPage(multiPage)) return;
             foreach (SelectedRect checkItem in MultiSelectEditList.GetMulitSelectList())
             {
                 SelectedRect item = checkItem;
@@ -2622,7 +4223,9 @@ namespace ComPDFKit.Tool
             CPDFDocument cPDFDocument = GetCPDFViewer().GetDocument();
             CPDFPage cPDFPage = cPDFDocument.PageAtIndex(multiPage);
             CPDFEditPage cPDFEditPage = cPDFPage.GetEditPage();
-            cPDFEditPage.BeginEdit(CPDFEditType.EditText | CPDFEditType.EditImage | CPDFEditType.EditPath);
+            // The selected areas come from the page the viewer prepared; beginning editing again
+            // would wait for AI or, under another type, invalidate the areas being aligned.
+            if (!CanEditTargetPage(multiPage)) return;
             foreach (SelectedRect checkItem in MultiSelectEditList.GetMulitSelectList())
             {
                 SelectedRect item = checkItem;
@@ -2694,7 +4297,9 @@ namespace ComPDFKit.Tool
             CPDFDocument cPDFDocument = GetCPDFViewer().GetDocument();
             CPDFPage cPDFPage = cPDFDocument.PageAtIndex(multiPage);
             CPDFEditPage cPDFEditPage = cPDFPage.GetEditPage();
-            cPDFEditPage.BeginEdit(CPDFEditType.EditText | CPDFEditType.EditImage | CPDFEditType.EditPath);
+            // The selected areas come from the page the viewer prepared; beginning editing again
+            // would wait for AI or, under another type, invalidate the areas being aligned.
+            if (!CanEditTargetPage(multiPage)) return;
             foreach (SelectedRect checkItem in MultiSelectEditList.GetMulitSelectList())
             {
                 SelectedRect item = checkItem;
@@ -2768,7 +4373,9 @@ namespace ComPDFKit.Tool
             CPDFDocument cPDFDocument = GetCPDFViewer().GetDocument();
             CPDFPage cPDFPage = cPDFDocument.PageAtIndex(multiPage);
             CPDFEditPage cPDFEditPage = cPDFPage.GetEditPage();
-            cPDFEditPage.BeginEdit(CPDFEditType.EditText | CPDFEditType.EditImage | CPDFEditType.EditPath);
+            // The selected areas come from the page the viewer prepared; beginning editing again
+            // would wait for AI or, under another type, invalidate the areas being aligned.
+            if (!CanEditTargetPage(multiPage)) return;
             foreach (SelectedRect checkItem in MultiSelectEditList.GetMulitSelectList())
             {
                 SelectedRect item = checkItem;
@@ -2827,7 +4434,9 @@ namespace ComPDFKit.Tool
             CPDFDocument cPDFDocument = GetCPDFViewer().GetDocument();
             CPDFPage cPDFPage = cPDFDocument.PageAtIndex(multiPage);
             CPDFEditPage cPDFEditPage = cPDFPage.GetEditPage();
-            cPDFEditPage.BeginEdit(CPDFEditType.EditText | CPDFEditType.EditImage | CPDFEditType.EditPath);
+            // The selected areas come from the page the viewer prepared; beginning editing again
+            // would wait for AI or, under another type, invalidate the areas being aligned.
+            if (!CanEditTargetPage(multiPage)) return;
             foreach (SelectedRect checkItem in MultiSelectEditList.GetMulitSelectList())
             {
                 SelectedRect item = checkItem;
@@ -2883,7 +4492,9 @@ namespace ComPDFKit.Tool
             CPDFDocument cPDFDocument = GetCPDFViewer().GetDocument();
             CPDFPage cPDFPage = cPDFDocument.PageAtIndex(multiPage);
             CPDFEditPage cPDFEditPage = cPDFPage.GetEditPage();
-            cPDFEditPage.BeginEdit(CPDFEditType.EditText | CPDFEditType.EditImage | CPDFEditType.EditPath);
+            // The selected areas come from the page the viewer prepared; beginning editing again
+            // would wait for AI or, under another type, invalidate the areas being aligned.
+            if (!CanEditTargetPage(multiPage)) return;
             foreach (SelectedRect checkItem in MultiSelectEditList.GetMulitSelectList())
             {
                 SelectedRect item = checkItem;
@@ -2941,7 +4552,9 @@ namespace ComPDFKit.Tool
             CPDFDocument cPDFDocument = GetCPDFViewer().GetDocument();
             CPDFPage cPDFPage = cPDFDocument.PageAtIndex(multiPage);
             CPDFEditPage cPDFEditPage = cPDFPage.GetEditPage();
-            cPDFEditPage.BeginEdit(CPDFEditType.EditText | CPDFEditType.EditImage | CPDFEditType.EditPath);
+            // The selected areas come from the page the viewer prepared; beginning editing again
+            // would wait for AI or, under another type, invalidate the areas being aligned.
+            if (!CanEditTargetPage(multiPage)) return;
             foreach (SelectedRect item in MultiSelectEditList.GetMulitSelectList())
             {
                 Rect rect = item.GetRect();
@@ -3003,7 +4616,9 @@ namespace ComPDFKit.Tool
             CPDFDocument cPDFDocument = GetCPDFViewer().GetDocument();
             CPDFPage cPDFPage = cPDFDocument.PageAtIndex(multiPage);
             CPDFEditPage cPDFEditPage = cPDFPage.GetEditPage();
-            cPDFEditPage.BeginEdit(CPDFEditType.EditText | CPDFEditType.EditImage | CPDFEditType.EditPath);
+            // The selected areas come from the page the viewer prepared; beginning editing again
+            // would wait for AI or, under another type, invalidate the areas being aligned.
+            if (!CanEditTargetPage(multiPage)) return;
             foreach (SelectedRect item in MultiSelectEditList.GetMulitSelectList())
             {
                 Rect rect = item.GetRect();

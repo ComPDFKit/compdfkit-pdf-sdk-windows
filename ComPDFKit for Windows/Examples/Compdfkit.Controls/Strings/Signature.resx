@@ -370,10 +370,10 @@
     <value>The document has not been modified since this signature was applied.</value>
   </data>
   <data name="Text_SigModified" xml:space="preserve">
-    <value>The document has been altered or corrupted since it was signed by the current user.</value>
+    <value>The document has been modified since this signature was applied.</value>
   </data>
   <data name="Text_MultiSig" xml:space="preserve">
-    <value>At least one signature is invalid.</value>
+    <value>This document contains multiple signatures. See the signature list for their status.</value>
   </data>
   <data name="Button_AllSig" xml:space="preserve">
     <value>View All Signatures</value>

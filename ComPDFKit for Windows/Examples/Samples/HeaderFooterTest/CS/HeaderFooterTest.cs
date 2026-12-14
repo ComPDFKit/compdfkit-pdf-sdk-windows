@@ -107,7 +107,7 @@ namespace HeaderFooterTest
 
             headerFooter.Update();
 
-            string addHeaderFooterPath = outputPath + "\\AddCommonHeaderFooterTest.pdf";
+            string addHeaderFooterPath = Path.Combine(outputPath, "AddCommonHeaderFooterTest.pdf");
 
             if (!document.WriteToFilePath(addHeaderFooterPath))
             {
@@ -138,7 +138,7 @@ namespace HeaderFooterTest
 
             headerFooter.Update();
 
-            string addHeaderFooterPath = outputPath + "\\AddPageHeaderFooterTest.pdf";
+            string addHeaderFooterPath = Path.Combine(outputPath, "AddPageHeaderFooterTest.pdf");
 
             if (document.WriteToFilePath(addHeaderFooterPath))
             {
@@ -175,7 +175,7 @@ namespace HeaderFooterTest
 
             Console.WriteLine("Change head and footer 0 succeeded, new text is {0}", headerFooter.GetText(0));
 
-            string editHeaderFooterPath = outputPath + "\\EditHeaderFooterTest.pdf";
+            string editHeaderFooterPath = Path.Combine(outputPath, "EditHeaderFooterTest.pdf");
 
             if (document.WriteToFilePath(editHeaderFooterPath))
             {
@@ -194,7 +194,7 @@ namespace HeaderFooterTest
 
             headerFooter.Clear();
 
-            string clearHeaderFooterPath = outputPath + "\\ClearHeaderFooterTest.pdf";
+            string clearHeaderFooterPath = Path.Combine(outputPath, "ClearHeaderFooterTest.pdf");
 
             if (document.WriteToFilePath(clearHeaderFooterPath))
             {

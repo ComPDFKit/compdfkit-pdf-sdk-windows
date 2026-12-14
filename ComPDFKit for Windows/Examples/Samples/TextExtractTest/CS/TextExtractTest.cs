@@ -40,7 +40,7 @@ namespace TextExtractTest
         //
         static private bool PDFToText(CPDFDocument document)
         {
-            string path = outputPath + "//PDFToText.txt";
+            string path = Path.Combine(outputPath, "PDFToText.txt");
             if (!document.PdfToText("1-" + document.PageCount.ToString(), path))//Page ranges are counted from 1
             {
                 return false;

@@ -335,6 +335,9 @@ namespace ComPDFKit.Controls.PDFControlUI
                         case C_ANNOTATION_TYPE.C_ANNOTATION_TEXT:
                             return CPDFAnnotationType.Note;
 
+                        case C_ANNOTATION_TYPE.C_ANNOTATION_FILEATTACHMENT:
+                            return CPDFAnnotationType.FileAttachment;
+
                         case C_ANNOTATION_TYPE.C_ANNOTATION_STAMP:
                             return CPDFAnnotationType.Stamp;
 

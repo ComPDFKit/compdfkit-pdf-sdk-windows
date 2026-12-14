@@ -56,7 +56,7 @@ namespace FlattenTest
                 annotationCount += page.GetAnnotCount();
             }
             Console.Write("{0} annotations in the file. ", annotationCount);
-            string flattenPath = outputPath + "\\FlattenTest.pdf";
+            string flattenPath = Path.Combine(outputPath, "FlattenTest.pdf");
             if (!document.WriteFlattenToFilePath(flattenPath))
             {
                 return false;

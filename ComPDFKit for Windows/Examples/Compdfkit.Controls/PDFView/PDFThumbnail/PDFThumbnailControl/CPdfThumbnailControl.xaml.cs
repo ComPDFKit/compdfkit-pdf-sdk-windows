@@ -311,7 +311,7 @@ namespace ComPDFKit.Controls.PDFControl
                    
                 if(!isgetSignAp)
                 {
-                    page.RenderPageBitmap(0, 0, imageWidth, imageHeight, 0xFFFFFFFF, bmpData, 1, true);
+                    ComPDFKit.Controls.Helper.PageRenderHelper.RenderPageBitmap(page, 0, 0, imageWidth, imageHeight, 0xFFFFFFFF, bmpData, 1, true);
                 }
             });
             if (OnThumbnailGenerated != null)

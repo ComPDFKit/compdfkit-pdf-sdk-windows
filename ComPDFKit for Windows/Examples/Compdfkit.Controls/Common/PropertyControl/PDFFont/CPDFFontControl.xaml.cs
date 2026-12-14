@@ -1,5 +1,5 @@
 ﻿using ComPDFKit.PDFDocument;
-using ComPDFKit.Tool.UndoManger;
+using ComPDFKit.Tool.UndoManager;
 using System;
 using System.Windows;
 using System.Windows.Controls;

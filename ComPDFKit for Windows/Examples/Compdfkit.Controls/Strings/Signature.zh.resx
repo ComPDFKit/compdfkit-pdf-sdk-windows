@@ -352,7 +352,7 @@
     <value>签名者的身份有效。</value>
   </data>
   <data name="Text_SignerInvalid" xml:space="preserve">
-    <value>签名者的身份无效。</value>
+    <value>签名者身份未获信任。</value>
   </data>
   <data name="Text_SigExpired" xml:space="preserve">
     <value>该文件是用已过期的证书签名的。如果您最近获取了此文件，则该文件可能不真实。</value>
@@ -370,10 +370,10 @@
     <value>自应用此签名以来，文档未被修改。</value>
   </data>
   <data name="Text_SigModified" xml:space="preserve">
-    <value>自当前用户签署文档以来，该文档已被更改或损坏。</value>
+    <value>应用此签名后，文档有修改。</value>
   </data>
   <data name="Text_MultiSig" xml:space="preserve">
-    <value>至少一个签名无效，文档可能被篡改。</value>
+    <value>此文档包含多个签名，请在签名列表中查看各自的状态。</value>
   </data>
   <data name="Button_AllSig" xml:space="preserve">
     <value>查看所有签名</value>
@@ -412,7 +412,7 @@
     <value>签名者的身份有效。</value>
   </data>
   <data name="Text_IDInvalid." xml:space="preserve">
-    <value>签名者的身份无效。</value>
+    <value>签名者身份未获信任。</value>
   </data>
   <data name="Text_Unknow" xml:space="preserve">
     <value>签名有效性未知，因为它未包含在您的受信任证书列表中，并且它的父证书都不是受信任证书。</value>

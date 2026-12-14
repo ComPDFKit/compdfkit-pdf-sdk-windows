@@ -9,7 +9,7 @@ Module AnnotationImportExportTest
 
     Sub Main()
         ' Preparation work
-        Console.WriteLine("Running header and footer test sample…" & Environment.NewLine)
+        Console.WriteLine("Running annotation import and export test sample…" & Environment.NewLine)
 
         SDKLicenseHelper.LicenseVerify()
 

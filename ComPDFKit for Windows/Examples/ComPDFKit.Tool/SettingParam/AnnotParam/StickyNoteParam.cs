@@ -11,7 +11,7 @@ namespace ComPDFKit.Tool
         }
 
         public byte[] StickyNoteColor { get; set; }
-        public string IconName { get; set; } = string.Empty;
+        public string IconName { get; set; } = "Comment";
 
         public override bool CopyTo(AnnotParam transfer)
         {

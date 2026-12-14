@@ -186,6 +186,22 @@ namespace ComPDFKit.Controls.PDFControl
                 canvas.Children.Add(path);
             }
 
+            else if (toggleButton.Tag.ToString() == CPDFAnnotationType.PolyLine.ToString())
+            {
+                // An open zig-zag of four segments, stroked like the toolbar's line icon.
+                annotationGeometry = Geometry.Parse("M2 17L7.5 6L12.5 14L18 3");
+                Path path = new Path
+                {
+                    Width = 20,
+                    Height = 20,
+                    Data = annotationGeometry,
+                    Stroke = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#43474D")),
+                    StrokeThickness = 1.5,
+                    StrokeLineJoin = PenLineJoin.Round
+                };
+                canvas.Children.Add(path);
+            }
+
             else if (toggleButton.Tag.ToString() == CPDFAnnotationType.Arrow.ToString())
             {
                 annotationGeometry = Geometry.Parse("M16.7501 10V3.25H10.0001V4.75H14.1894L1.46973 17.4697L2.53039 18.5303L15.2501 5.81066V10H16.7501Z");
@@ -300,6 +316,23 @@ namespace ComPDFKit.Controls.PDFControl
                 canvas.Children.Add(path);
             }
 
+            else if (toggleButton.Tag.ToString() == CPDFAnnotationType.FileAttachment.ToString())
+            {
+                // Paperclip, drawn as a stroke.
+                annotationGeometry = Geometry.Parse("M13.5 6.5L7.8 12.2A1.6 1.6 0 0 0 10.1 14.5L16 8.6A3.2 3.2 0 0 0 11.5 4.1L5.3 10.3A4.8 4.8 0 0 0 12.1 17.1L17 12.2");
+                Path path = new Path
+                {
+                    Width = 20,
+                    Height = 20,
+                    Data = annotationGeometry,
+                    Stroke = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#43474D")),
+                    StrokeThickness = 1.5,
+                    StrokeStartLineCap = PenLineCap.Round,
+                    StrokeEndLineCap = PenLineCap.Round
+                };
+                canvas.Children.Add(path);
+            }
+
             if (canvas.Children.Count != 0)
             {
                 canvas.Height = 20;
@@ -344,7 +377,7 @@ namespace ComPDFKit.Controls.PDFControl
             {
                 AnnotationPropertyChanged?.Invoke(sender, CPDFAnnotationDictionary.GetAnnotationFromTag[(sender as ToggleButton).Tag.ToString()]);
                 CurrentMode = (sender as ToggleButton).Tag.ToString();
-                if (CurrentMode == "Image")
+                if (CurrentMode == "Image" || CurrentMode == "FileAttachment")
                 {
                     (sender as ToggleButton).IsChecked = false;
                 }

@@ -9,7 +9,7 @@ using System.Windows.Media;
 using ComPDFKit.PDFDocument;
 using ComPDFKit.Tool;
 using ComPDFKit.Tool.Help;
-using ComPDFKit.Tool.UndoManger;
+using ComPDFKit.Tool.UndoManager;
 using ComPDFKitViewer.Helper;
 
 namespace ComPDFKit.Controls.PDFControl

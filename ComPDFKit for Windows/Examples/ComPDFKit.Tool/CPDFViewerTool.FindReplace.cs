@@ -1,7 +1,7 @@
 ﻿using ComPDFKit.PDFPage;
 using ComPDFKit.PDFPage.Edit;
-using ComPDFKit.Tool.UndoManger;
-using ComPDFKit.Tool.UndoManger.FindReplaceHistory;
+using ComPDFKit.Tool.UndoManager;
+using ComPDFKit.Tool.UndoManager.FindReplaceHistory;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -44,6 +44,30 @@ namespace ComPDFKit.Tool
 
         private int tempPageIndex = -1;
 
+        // Set once the "waiting for AI" message was shown, so a search does not show it again;
+        // cleared when the page is ready and when a new search starts.
+        private bool IsFindWaitingForAI;
+
+        private bool EnsureFindPageReady(int pageIndex)
+        {
+            if (PDFViewer == null || pageIndex < 0)
+                return false;
+            if (PDFViewer.CanEditPage(pageIndex) || PDFViewer.HasEditPreparationFailed(pageIndex))
+            {
+                IsFindWaitingForAI = false;
+                return true;
+            }
+            PDFViewer.RequestEditPagePreparation(pageIndex);
+            editTextFindSelectionList = new List<CPDFEditTextFindSelection>();
+            findSelectionEditPage = null;
+            currentSelectionIndex = -1;
+            if (!IsFindWaitingForAI)
+                System.Windows.MessageBox.Show("This page is waiting for AI analysis. Try Find again when it is ready.");
+            IsFindWaitingForAI = true;
+            return false;
+        }
+
+
         private int currentPageIndex
         {
             get
@@ -68,6 +92,8 @@ namespace ComPDFKit.Tool
         public void StartFindText(string findText, C_Search_Options options)
         {
             tempPageIndex = PDFViewer.CurrentRenderFrame.PageIndex;
+            nextPageIndex = tempPageIndex;
+            IsFindWaitingForAI = false;
 
             // Check if the current mode is content editing
             if (currentModel != ToolType.ContentEdit)
@@ -96,8 +122,22 @@ namespace ComPDFKit.Tool
         {
             // Start searching from the currently displayed page
             CPDFPage pdfPage = GetCPDFViewer().GetDocument().PageAtIndex(nextPageIndex);
+            if (PDFViewer.HasEditPreparationFailed(nextPageIndex))
+            {
+                // The viewer gave up preparing this page; treat it as having no match so the
+                // search moves on instead of waiting for a page that will not become ready.
+                IsFindWaitingForAI = false;
+                findSelectionEditPage = pdfPage.GetEditPage();
+                editTextFindSelectionList = new List<CPDFEditTextFindSelection>();
+                currentSelectionIndex = caller == "FindPrevious" ? 0 : -1;
+                isReplaced = false;
+                return;
+            }
+            if (!EnsureFindPageReady(nextPageIndex))
+                return;
             findSelectionEditPage = pdfPage.GetEditPage();
-            findSelectionEditPage.BeginEdit(contentEditType);
+            if (!GetIsAILayoutAnalysisEnabled() && !GetIsAITableRecognitionEnabled())
+                findSelectionEditPage.BeginEdit(contentEditType);
 
             // If the passed value is null, it will cause the program to freeze
             if (string.IsNullOrEmpty(findText))
@@ -122,7 +162,9 @@ namespace ComPDFKit.Tool
         }
 
         public bool FindPrevious()
-        { 
+        {
+            if (!EnsureFindPageReady(nextPageIndex)) return false;
+            if (findSelectionEditPage == null) FindText();
             if (!CheckPageVisiable())
             {
                 FindText();
@@ -165,6 +207,7 @@ namespace ComPDFKit.Tool
                 if (tempPageIndex >= 0)
                 {
                     nextPageIndex = tempPageIndex;
+                    if (!EnsureFindPageReady(nextPageIndex)) return false;
                     FindText();
                     currentSelectionIndex = editTextFindSelectionList.Count;
                     return FindPrevious();
@@ -188,9 +231,11 @@ namespace ComPDFKit.Tool
 
         public bool FindNext()
         {
+            if (!EnsureFindPageReady(nextPageIndex)) return false;
             if (currentPageIndex == -1)
             {
-                return false;
+                FindText();
+                if (findSelectionEditPage == null) return false;
             }
 
             if (!CheckPageVisiable())
@@ -236,6 +281,7 @@ namespace ComPDFKit.Tool
                 if (tempPageIndex < PDFViewer.GetDocument().PageCount)
                 {
                     nextPageIndex = tempPageIndex;
+                    if (!EnsureFindPageReady(nextPageIndex)) return false;
                     FindText();
                     currentSelectionIndex = -1;
                     return FindNext();
@@ -270,14 +316,13 @@ namespace ComPDFKit.Tool
         {
             if (findSelectionEditPage != null)
             {
+                if (!EnsureFindPageReady(findSelectionEditPage.GetPageIndex())) return false;
                 // Automatically search down when continuously triggered for replacement
-                if (isReplaced)
-                {
-                    FindNext();
-                }
+                if (isReplaced && !FindNext())
+                    return false;
 
                 // An overflow error occurred: Just translated and started searching, but no content was selected
-                if (currentSelectionIndex < 0 || currentSelectionIndex > editTextFindSelectionList.Count)
+                if (currentSelectionIndex < 0 || currentSelectionIndex >= editTextFindSelectionList.Count)
                 {
                     return false;
                 }
@@ -317,13 +362,28 @@ namespace ComPDFKit.Tool
 
         public int ReplaceAllText(string replaceText)
         {
+            bool allReady = true;
+            for (int pageIndex = 0; pageIndex < PDFViewer.GetDocument().PageCount; pageIndex++)
+            {
+                // Every page that is not ready is queued, not only the first one.
+                if (!PDFViewer.HasEditPreparationFailed(pageIndex) && !CanEditTargetPage(pageIndex, true))
+                    allReady = false;
+            }
+            if (!allReady)
+            {
+                System.Windows.MessageBox.Show("Replace All was not performed. Every page must finish AI analysis first.");
+                return 0;
+            }
             int changeCount = 0;
             GroupHistory groupHistory = new GroupHistory();
             for (int pageIndex = 0; pageIndex < PDFViewer.GetDocument().PageCount; pageIndex++)
             {
+                if (PDFViewer.HasEditPreparationFailed(pageIndex))
+                    continue;
                 CPDFPage page = PDFViewer.GetDocument().PageAtIndex(pageIndex);
                 CPDFEditPage editPage = page.GetEditPage();
-                editPage.BeginEdit(contentEditType);
+                if (!GetIsAILayoutAnalysisEnabled() && !GetIsAITableRecognitionEnabled())
+                    editPage.BeginEdit(contentEditType);
                 editPage.FindText(findText, options);
                 List<CPDFEditTextFindSelection> editTextFindSelectionList = editPage.GetTextFindSelectionList();
                 if (editTextFindSelectionList.Count == 0)

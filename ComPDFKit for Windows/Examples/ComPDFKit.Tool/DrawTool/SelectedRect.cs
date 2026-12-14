@@ -615,6 +615,7 @@ namespace ComPDFKit.Tool.DrawTool
 
                 case C_ANNOTATION_TYPE.C_ANNOTATION_TEXT:
                 case C_ANNOTATION_TYPE.C_ANNOTATION_SOUND:
+                case C_ANNOTATION_TYPE.C_ANNOTATION_FILEATTACHMENT:
                     SetIgnorePointsAll();
                     break;
 

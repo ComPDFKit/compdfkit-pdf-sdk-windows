@@ -20,7 +20,7 @@ using static ComPDFKit.PDFAnnotation.CTextAttribute.CFontNameHelper;
 using ComPDFKitViewer.Helper;
 using ComPDFKit.Tool.Help;
 using ComPDFKit.Tool.SettingParam;
-using ComPDFKit.Tool.UndoManger;
+using ComPDFKit.Tool.UndoManager;
 using ComPDFKit.Measure;
 using System.Dynamic;
 
@@ -614,6 +614,18 @@ namespace ComPDFKit.Tool
                 rotateTrans.CenterY = annotData.PaintRect.Height / 2;
                 Rect rotateRect = rotateTrans.TransformBounds(annotData.PaintRect);
 
+                // Font size and the minimum box size were both computed from the zoom in effect
+                // when the editor was built. Left alone, the text keeps its original size while
+                // the page scales, and MinWidth/MinHeight hold the box at its old size so it
+                // cannot shrink back.
+                CPDFFreeTextAnnotation freeText = annotData.Annot as CPDFFreeTextAnnotation;
+                CTextAttribute textAttribute = freeText != null ? freeText.FreeTextDa : null;
+                if (textAttribute != null && textAttribute.FontSize > 0)
+                {
+                    textui.FontSize = DpiHelper.PDFNumToStandardNum(textAttribute.FontSize * annotData.CurrentZoom);
+                }
+                textBorder.MinWidth = rotateRect.Width;
+                textBorder.MinHeight = rotateRect.Height;
                 textBorder.Width = rotateRect.Width;
                 textui.MinHeight = Math.Max(0, textui.FontSize + 8);
                 textui.MaxHeight = Math.Max(0, annotData.PaintOffset.Bottom - annotData.PaintRect.Top - 8);

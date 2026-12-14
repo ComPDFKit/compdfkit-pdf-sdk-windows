@@ -77,6 +77,104 @@ namespace ComPDFKit.Controls.Helper
         }
     }
 
+    /// <summary>
+    /// Page renders that draw straight into the caller's pixels.
+    /// </summary>
+    /// <remarks>
+    /// RenderPageBitmap / RenderPageBitmapWithMatrix render into a page-sized bitmap of their own
+    /// and copy it into the caller's array, so each render briefly holds the page twice and,
+    /// when that second allocation fails, returns without drawing. The ...ToBuffer exports draw
+    /// into the caller's memory and produce the same bytes. A ComPDFKitNative without them falls
+    /// back to the copying exports for the rest of the process.
+    /// </remarks>
+    internal static class PageRenderHelper
+    {
+        private static volatile bool renderToBufferUnavailable;
+
+        /// <summary>
+        /// Same result as <see cref="ComPDFKit.PDFPage.CPDFPage.RenderPageBitmap(int, int, int, int, uint, byte[], int, bool)"/>.
+        /// </summary>
+        public static void RenderPageBitmap(ComPDFKit.PDFPage.CPDFPage page, int x, int y, int width, int height,
+            uint bgColor, byte[] pixels, int flag, bool form)
+        {
+            if (!renderToBufferUnavailable && pixels != null && width > 0 && height > 0
+                && (long)width * 4 * height <= pixels.LongLength)
+            {
+                GCHandle pin = GCHandle.Alloc(pixels, GCHandleType.Pinned);
+                try
+                {
+                    page.RenderPageBitmapToBuffer(x, y, width, height, bgColor, pin.AddrOfPinnedObject(), width * 4, flag, form);
+                    return;
+                }
+                catch (EntryPointNotFoundException)
+                {
+                    renderToBufferUnavailable = true;
+                }
+                finally
+                {
+                    pin.Free();
+                }
+            }
+
+            page.RenderPageBitmap(x, y, width, height, bgColor, pixels, flag, form);
+        }
+
+        /// <summary>
+        /// Same result as <see cref="ComPDFKit.PDFPage.CPDFPage.RenderPageBitmap(int, int, int, int, uint, IntPtr, int, bool)"/>
+        /// for memory laid out <paramref name="stride"/> bytes per row, such as a locked
+        /// <see cref="System.Drawing.Bitmap"/>.
+        /// </summary>
+        public static void RenderPageBitmap(ComPDFKit.PDFPage.CPDFPage page, int x, int y, int width, int height,
+            uint bgColor, IntPtr pixels, int stride, int flag, bool form)
+        {
+            if (!renderToBufferUnavailable)
+            {
+                try
+                {
+                    page.RenderPageBitmapToBuffer(x, y, width, height, bgColor, pixels, stride, flag, form);
+                    return;
+                }
+                catch (EntryPointNotFoundException)
+                {
+                    renderToBufferUnavailable = true;
+                }
+            }
+
+            // The old export always writes rows width * 4 apart.
+            page.RenderPageBitmap(x, y, width, height, bgColor, pixels, flag, form);
+        }
+
+        /// <summary>
+        /// Same result as <see cref="ComPDFKit.PDFPage.CPDFPage.RenderPageBitmapWithMatrix(float, ComPDFKit.Import.CRect, uint, byte[], int, bool)"/>.
+        /// </summary>
+        public static void RenderPageBitmapWithMatrix(ComPDFKit.PDFPage.CPDFPage page, float scale, ComPDFKit.Import.CRect rect,
+            uint bgColor, byte[] pixels, int flag, bool form)
+        {
+            int width = (int)(rect.right - rect.left);
+            int height = (int)(rect.bottom - rect.top);
+            if (!renderToBufferUnavailable && pixels != null && width > 0 && height > 0
+                && (long)width * 4 * height <= pixels.LongLength)
+            {
+                GCHandle pin = GCHandle.Alloc(pixels, GCHandleType.Pinned);
+                try
+                {
+                    page.RenderPageBitmapWithMatrixToBuffer(scale, rect, bgColor, pin.AddrOfPinnedObject(), width * 4, flag, form);
+                    return;
+                }
+                catch (EntryPointNotFoundException)
+                {
+                    renderToBufferUnavailable = true;
+                }
+                finally
+                {
+                    pin.Free();
+                }
+            }
+
+            page.RenderPageBitmapWithMatrix(scale, rect, bgColor, pixels, flag, form);
+        }
+    }
+
     public static class CommonHelper
     {
         [DllImport("shell32.dll", ExactSpelling = true)]

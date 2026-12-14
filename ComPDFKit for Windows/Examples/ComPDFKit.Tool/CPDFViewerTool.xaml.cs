@@ -81,7 +81,11 @@ namespace ComPDFKit.Tool
         public CPDFViewerTool()
         {
             InitializeComponent();
+            // AI layout and table recognition run a model for seconds per page. Only run it on the
+            // page the user stops on, not on every page a scroll passes over.
+            PDFViewer.DeferAiEditPreparationUntilScrollStable = true;
             BindCommand();
+            PDFViewer.AIPageStateChanged += PDFViewer_AIPageStateChanged;
             Application.Current.Exit += Current_Exit;
             InsertSelectImageView();
             InsertAnnotView();
@@ -95,6 +99,12 @@ namespace ComPDFKit.Tool
             InsertFrameSelectToolView();
             InsertTextEditView();
             InsertPageSelectedRectView();
+            InsertAIPageStatusView();
+        }
+
+        private void PDFViewer_AIPageStateChanged(object sender, EventArgs e)
+        {
+            CommandManager.InvalidateRequerySuggested();
         }
 
         private void Current_Exit(object sender, ExitEventArgs e)
@@ -136,6 +146,14 @@ namespace ComPDFKit.Tool
         public bool GetIsMultiSelected()
         {
             return isMultiSelected;
+        }
+
+        /// <summary>
+        /// 内容编辑是否真的处于多块选中状态（框选了两块以上）。
+        /// </summary>
+        public bool IsMulitiPDFEditSelected()
+        {
+            return isMultiSelected && editAreaMultiIndex != null && editAreaMultiIndex.Count >= 2;
         }
 
         /// <summary>
@@ -337,10 +355,19 @@ namespace ComPDFKit.Tool
                 return;
             }
 
+            if (currentModel == ToolType.ContentEdit)
+            {
+                PDFViewer.GetPointPageInfo(e.GetPosition(this), out int targetPageIndex, out Rect paintRect, out Rect pageBound);
+                if (targetPageIndex >= 0 && !CanEditTargetPage(targetPageIndex, true)) return;
+            }
+
             if (!HitTestBorder())
             {
                 RemovePopTextUI();
             }
+
+            // 搜索高亮是上一次搜索留下的，点进页面就该收掉；面板里的结果列表不受影响。
+            CleanSearchHighLight();
 
             Focus();
             Mouse.Capture(this, CaptureMode.SubTree);
@@ -866,13 +893,14 @@ namespace ComPDFKit.Tool
             {
                 if (e.ClickCount == 1)
                 {
-                    DrawTextEditDownEvent(false);
+                    DrawTextEditDownEvent(false, false);
                     if (GetLastSelectedRect() != null)
                     {
                         EditAreaObject editAreaObject = GetEditAreaObjectForRect(lastSelectedRect);
                         switch (editAreaObject.cPDFEditArea.Type)
                         {
                             case CPDFEditType.EditText:
+                            case CPDFEditType.EditAITable:
                                 mouseEventObject.hitTestType = MouseHitTestType.TextEdit;
                                 break;
                             case CPDFEditType.EditImage:
@@ -936,6 +964,13 @@ namespace ComPDFKit.Tool
 
         internal void SetToolType(ToolType model)
         {
+            // 离开内容编辑前把欠下的编辑区刷新结清，免得延迟渲染在模式（和它的图层）已经切走
+            // 之后才执行。
+            if (currentModel == ToolType.ContentEdit && model != ToolType.ContentEdit)
+            {
+                FlushDeferredEditRender();
+            }
+
             currentModel = model;
             CPDFViewer pdfViewer = GetCPDFViewer();
 
@@ -969,15 +1004,23 @@ namespace ComPDFKit.Tool
 
         private void CPDFViewerTool_Loaded(object sender, RoutedEventArgs e)
         {
+            // Loaded 每次重新挂进可视树都会再来一遍（切标签、切模式），只 += 会叠出多份订阅：
+            // 一次 Undo 会被处理好几遍，局部补丁在第一遍就把恢复用的状态消费掉，后面几遍
+            // 只能整页刷新兜底。先 -= 保证幂等。
+            PDFViewer.DrawChanged -= PDFViewer_DrawChanged;
             PDFViewer.DrawChanged += PDFViewer_DrawChanged;
+            PDFViewer.UndoManager.HistoryChanged -= UndoManager_HistoryChanged;
             PDFViewer.UndoManager.HistoryChanged += UndoManager_HistoryChanged;
+            PDFViewer.MouseEnter -= PDFViewer_MouseEnter;
             PDFViewer.MouseEnter += PDFViewer_MouseEnter;
+            PDFViewer.MouseLeave -= PDFViewer_MouseLeave;
             PDFViewer.MouseLeave += PDFViewer_MouseLeave;
         }
 
         private void PDFViewer_MouseLeave(object sender, MouseEventArgs e)
         {
             PDFViewer.IsVisibilityMouse(false);
+            CleanHoverTableCell();
         }
 
         private void PDFViewer_MouseEnter(object sender, MouseEventArgs e)
@@ -990,15 +1033,26 @@ namespace ComPDFKit.Tool
             IsDocumentModified = true;
             if (data.Key == UndoAction.Undo || data.Key == UndoAction.Redo)
             {
-                if (data.Value is UndoManger.PDFEditHistory editHistory)
+                // 能只补一块就别整页重渲——重文档整页要上百毫秒，期间页面是空的。
+                string patchReason = "NotContentEdit";
+                lastContentEditHistoryPatched = currentModel == ToolType.ContentEdit
+                    && TryPatchContentEditHistory(data.Value, out patchReason);
+                WriteContentEditHistoryLog(data.Key, data.Value, currentModel,
+                    lastContentEditHistoryPatched, patchReason);
+                if (lastContentEditHistoryPatched)
+                {
+                    return;
+                }
+
+                if (data.Value is UndoManager.PDFEditHistory editHistory)
                 {
                     PDFViewer.UpdateRenderFrame(editHistory.PageIndex);
                 }
-                else if (data.Value is UndoManger.GroupHistory groupHistory)
+                else if (data.Value is UndoManager.GroupHistory groupHistory)
                 {
                     foreach (var h in groupHistory.Histories)
                     {
-                        if (h is UndoManger.PDFEditHistory eh)
+                        if (h is UndoManager.PDFEditHistory eh)
                         {
                             PDFViewer.UpdateRenderFrame(eh.PageIndex);
                         }

@@ -209,6 +209,7 @@ namespace PDFViewer
                 pdfviewer.SetFormFieldHighlight(Properties.Settings.Default.IsHighlightFormArea);
                 pdfviewer.GetDocument().FontSubset = Properties.Settings.Default.FontSubsetting;    
                 pdfviewer.ScrollStride = Properties.Settings.Default.Divisor;
+                pdfviewer.DrawAnnotsFromAppearance = Properties.Settings.Default.DrawAnnotsFromAppearance;
             }
         }
 
@@ -417,6 +418,31 @@ namespace PDFViewer
             
             viewControl.PDFViewTool.DocumentModifiedChanged -= PDFViewTool_DocumentModifiedChanged;
             viewControl.PDFViewTool.DocumentModifiedChanged += PDFViewTool_DocumentModifiedChanged;
+            viewControl.PDFViewTool.AIEditStarting = ConfirmSavedForAIEdit;
+        }
+
+        /// <summary>
+        /// Out of process, AI recognition reads the saved file, so it may only start when the
+        /// document has no unsaved changes. Asks the user to save; true when nothing is unsaved or
+        /// the save succeeded, false otherwise (AI then stays off and content editing goes on
+        /// without it). In process it analyses the document in memory, so nothing is asked.
+        /// </summary>
+        private bool ConfirmSavedForAIEdit()
+        {
+            CPDFViewer pdfViewer = viewControl?.PDFViewTool?.GetCPDFViewer();
+            if (pdfViewer == null || !pdfViewer.AIOutOfProcess || !CanSave)
+                return true;
+            // Saved to the loaded path only. A document without one would need Save As, which
+            // reopens it from inside this callback; out-of-process AI needs a file path anyway.
+            if (string.IsNullOrEmpty(pdfViewer.GetDocument()?.FilePath))
+                return false;
+            MessageBoxResult result = MessageBox.Show(LanguageHelper.CommonManager.GetString("Warn_SaveBeforeAI"),
+                LanguageHelper.CommonManager.GetString("Caption_Warning"), MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (result != MessageBoxResult.Yes || !pdfViewer.SaveDocumentToLoadedPath())
+                return false;
+            hasNonPageEditChanges = false;
+            viewControl.PDFViewTool.IsDocumentModified = false;
+            return true;
         }
 
         /// <summary>
@@ -1071,7 +1097,8 @@ namespace PDFViewer
         /// <summary>
         /// Save the file in the current path.
         /// </summary>
-        public void SaveFile()
+        /// <returns>Whether the document was saved.</returns>
+        public bool SaveFile()
         {
             if (viewControl != null && viewControl.PDFViewTool != null)
             {
@@ -1079,7 +1106,7 @@ namespace PDFViewer
                 CPDFDocument pdfDoc = pdfviewer?.GetDocument();
                 if (pdfDoc == null)
                 {
-                    return;
+                    return false;
                 }
                 try
                 {
@@ -1088,7 +1115,8 @@ namespace PDFViewer
                         if (pdfviewer.SaveDocumentToLoadedPath())
                         {
                             hasNonPageEditChanges = false;
-                            return;
+                            viewControl.PDFViewTool.IsDocumentModified = false;
+                            return true;
                         }
                     }
 
@@ -1104,15 +1132,18 @@ namespace PDFViewer
                         if (pdfviewer.SaveDocumentToFilePath(saveDialog.FileName))
                         {
                             hasNonPageEditChanges = false;
+                            viewControl.PDFViewTool.IsDocumentModified = false;
                             AfterSaveAsFileEvent?.Invoke(this, saveDialog.FileName);
+                            return true;
                         }
                     }
                 }
                 catch (Exception ex)
                 {
-                    return;
+                    return false;
                 }
             }
+            return false;
         }
 
         public void CloseFile()

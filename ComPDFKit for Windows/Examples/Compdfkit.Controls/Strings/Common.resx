@@ -243,11 +243,32 @@
   <data name="Menu_Copy" xml:space="preserve">
     <value>Copy</value>
   </data>
+  <data name="Menu_CopyTableData" xml:space="preserve">
+    <value>Copy Table Data</value>
+  </data>
+  <data name="Menu_ImportTable" xml:space="preserve">
+    <value>Import Table</value>
+  </data>
   <data name="Menu_Cut" xml:space="preserve">
     <value>Cut</value>
   </data>
   <data name="Menu_Delete" xml:space="preserve">
     <value>Delete</value>
+  </data>
+  <data name="Menu_OpenAttachment" xml:space="preserve">
+    <value>Open Attachment</value>
+  </data>
+  <data name="Menu_SaveAttachment" xml:space="preserve">
+    <value>Save Attachment As...</value>
+  </data>
+  <data name="Msg_OpenRiskyAttachment" xml:space="preserve">
+    <value>This attachment may contain a program or script. Opening it can harm your computer. Open it anyway?</value>
+  </data>
+  <data name="Menu_MergeTextBlocks" xml:space="preserve">
+    <value>Merge Text Blocks</value>
+  </data>
+  <data name="Menu_SplitTextBlock" xml:space="preserve">
+    <value>Split Text Block</value>
   </data>
   <data name="Menu_DoubleContinuous" xml:space="preserve">
     <value>Double Page Continuous</value>
@@ -485,6 +506,9 @@
   </data>
   <data name="Warn_NotSave" xml:space="preserve">
     <value>is changed. Do you want to save the changes?</value>
+  </data>
+  <data name="Warn_SaveBeforeAI" xml:space="preserve">
+    <value>The document has unsaved changes. AI recognition works on the saved document, so save it first. Save now?</value>
   </data>
   <data name="Tip_Permission" xml:space="preserve">
     <value>is with permission restrictions.</value>

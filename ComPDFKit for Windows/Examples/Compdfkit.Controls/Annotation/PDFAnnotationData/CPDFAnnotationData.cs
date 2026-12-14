@@ -30,7 +30,8 @@ namespace ComPDFKit.Controls.Data
         Polygon,
         LineMeasure,
         PolyLineMeasure,
-        PolygonMeasure
+        PolygonMeasure,
+        FileAttachment
     }
 
     public enum SignatureType
@@ -82,8 +83,10 @@ namespace ComPDFKit.Controls.Data
             { "Signature", CPDFAnnotationType.Signature },
             { "Link", CPDFAnnotationType.Link },
             {"Audio", CPDFAnnotationType.Audio },
+            {"FileAttachment", CPDFAnnotationType.FileAttachment },
             {"Image", CPDFAnnotationType.Image },
-            {"Polygon", CPDFAnnotationType.Polygon}
+            {"Polygon", CPDFAnnotationType.Polygon},
+            {"PolyLine", CPDFAnnotationType.PolyLine}
         };
 
         public static Dictionary<int, C_LINE_TYPE> GetLineTypeFromIndex = new Dictionary<int, C_LINE_TYPE>()

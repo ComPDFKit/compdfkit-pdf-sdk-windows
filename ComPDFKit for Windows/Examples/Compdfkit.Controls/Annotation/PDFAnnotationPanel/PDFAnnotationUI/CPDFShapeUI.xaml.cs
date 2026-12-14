@@ -11,12 +11,12 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using ComPDFKit.Controls.Helper;
 using ComPDFKit.Tool.Help;
-using ComPDFKit.Tool.UndoManger;
+using ComPDFKit.Tool.UndoManager;
 using ComPDFKitViewer.Helper;
 
 namespace ComPDFKit.Controls.PDFControlUI
 {
-    public partial class CPDFShapeUI : UserControl
+    public partial class CPDFShapeUI : UserControl, IAnnotNotePanel
     {
         private CPDFAnnotationType currentAnnotationType;
 
@@ -53,6 +53,8 @@ namespace ComPDFKit.Controls.PDFControlUI
                         return new CircleAnnotHistory();
                     case C_ANNOTATION_TYPE.C_ANNOTATION_LINE:
                         return new LineAnnotHistory();
+                    case C_ANNOTATION_TYPE.C_ANNOTATION_POLYLINE:
+                        return new PolyLineMeasureAnnotHistory();
                 }
             }
             return new AnnotHistory();
@@ -105,6 +107,15 @@ namespace ComPDFKit.Controls.PDFControlUI
                             history.PreviousParam = ParamConverter.CPDFDataConverterToAnnotParam(history.PDFDoc, annotCore.Page.PageIndex, lineAnnot);
                             lineAnnot?.SetLineColor(color);
                             history.CurrentParam = ParamConverter.CPDFDataConverterToAnnotParam(history.PDFDoc, annotCore.Page.PageIndex, lineAnnot);
+                        }
+
+                        if (annotCore.Type == C_ANNOTATION_TYPE.C_ANNOTATION_POLYLINE)
+                        {
+                            CPDFPolylineAnnotation polylineAnnot = annotCore as CPDFPolylineAnnotation;
+                            if (polylineAnnot == null || (polylineAnnot.LineColor != null && polylineAnnot.LineColor.SequenceEqual(color))) return;
+                            history.PreviousParam = ParamConverter.CPDFDataConverterToAnnotParam(history.PDFDoc, annotCore.Page.PageIndex, polylineAnnot);
+                            polylineAnnot.SetLineColor(color);
+                            history.CurrentParam = ParamConverter.CPDFDataConverterToAnnotParam(history.PDFDoc, annotCore.Page.PageIndex, polylineAnnot);
                         }
 
                         annotCore.UpdateAp();
@@ -215,6 +226,14 @@ namespace ComPDFKit.Controls.PDFControlUI
                             history.CurrentParam = ParamConverter.CPDFDataConverterToAnnotParam(history.PDFDoc, annotCore.Page.PageIndex, lineAnnot);
                         }
 
+                        if (annotCore.Type == C_ANNOTATION_TYPE.C_ANNOTATION_POLYLINE)
+                        {
+                            CPDFPolylineAnnotation polylineAnnot = annotCore as CPDFPolylineAnnotation;
+                            history.PreviousParam = ParamConverter.CPDFDataConverterToAnnotParam(history.PDFDoc, annotCore.Page.PageIndex, polylineAnnot);
+                            polylineAnnot?.SetLineWidth(CPDFThicknessControl.Thickness);
+                            history.CurrentParam = ParamConverter.CPDFDataConverterToAnnotParam(history.PDFDoc, annotCore.Page.PageIndex, polylineAnnot);
+                        }
+
                         annotCore.UpdateAp();
                         viewControl.GetCPDFViewer().UndoManager.AddHistory(history);
                         viewControl.UpdateAnnotFrame();
@@ -266,6 +285,14 @@ namespace ComPDFKit.Controls.PDFControlUI
                             history.PreviousParam = ParamConverter.CPDFDataConverterToAnnotParam(history.PDFDoc, annotCore.Page.PageIndex, lineAnnot);
                             lineAnnot?.SetTransparency((byte)opacity);
                             history.CurrentParam = ParamConverter.CPDFDataConverterToAnnotParam(history.PDFDoc, annotCore.Page.PageIndex, lineAnnot);
+                        }
+
+                        if (annotCore.Type == C_ANNOTATION_TYPE.C_ANNOTATION_POLYLINE)
+                        {
+                            CPDFPolylineAnnotation polylineAnnot = annotCore as CPDFPolylineAnnotation;
+                            history.PreviousParam = ParamConverter.CPDFDataConverterToAnnotParam(history.PDFDoc, annotCore.Page.PageIndex, polylineAnnot);
+                            polylineAnnot?.SetTransparency((byte)opacity);
+                            history.CurrentParam = ParamConverter.CPDFDataConverterToAnnotParam(history.PDFDoc, annotCore.Page.PageIndex, polylineAnnot);
                         }
 
                         annotCore.UpdateAp();
@@ -336,6 +363,15 @@ namespace ComPDFKit.Controls.PDFControlUI
                             history.PreviousParam = ParamConverter.CPDFDataConverterToAnnotParam(history.PDFDoc, annotCore.Page.PageIndex, lineAnnot);
                             lineAnnot.SetBorderStyle(borderStyle, dashArray);
                             history.CurrentParam = ParamConverter.CPDFDataConverterToAnnotParam(history.PDFDoc, annotCore.Page.PageIndex, lineAnnot);
+                        }
+
+                        if (annotCore.Type == C_ANNOTATION_TYPE.C_ANNOTATION_POLYLINE)
+                        {
+                            CPDFPolylineAnnotation polylineAnnot = annotCore as CPDFPolylineAnnotation;
+                            if (polylineAnnot == null || (polylineAnnot.Dash ?? new float[0]).SequenceEqual(dashArray)) return;
+                            history.PreviousParam = ParamConverter.CPDFDataConverterToAnnotParam(history.PDFDoc, annotCore.Page.PageIndex, polylineAnnot);
+                            polylineAnnot.SetBorderStyle(borderStyle, dashArray);
+                            history.CurrentParam = ParamConverter.CPDFDataConverterToAnnotParam(history.PDFDoc, annotCore.Page.PageIndex, polylineAnnot);
                         }
 
                         annotCore.UpdateAp();
@@ -576,6 +612,26 @@ namespace ComPDFKit.Controls.PDFControlUI
                     CPDFArrowControl.LineType = lineType;
                 }
 
+                if (param is PolyLineMeasureParam)
+                {
+                    PolyLineMeasureParam polyLineParam = (PolyLineMeasureParam)param;
+                    CPDFThicknessControl.Thickness = (int)polyLineParam.LineWidth;
+                    if (polyLineParam.LineColor != null)
+                    {
+                        Color lineColor = Color.FromRgb(polyLineParam.LineColor[0], polyLineParam.LineColor[1], polyLineParam.LineColor[2]);
+                        BorderColorPickerControl.Brush = new SolidColorBrush(lineColor);
+                        BorderColorPickerControl.SetCheckedForColor(lineColor);
+                    }
+                    if (polyLineParam.LineDash == null || polyLineParam.LineDash.Length == 0)
+                    {
+                        CPDFLineStyleControl.DashStyle = DashStyles.Solid;
+                    }
+                    else
+                    {
+                        CPDFLineStyleControl.DashStyle = new DashStyle(polyLineParam.LineDash.Select(num => (double)num), 0);
+                    }
+                }
+
                 CPDFOpacityControl.OpacityValue = (int)Math.Ceiling(param.Transparency * 100 / 255.0);
                 NoteTextBox.Text = param.Content;
             }
@@ -625,6 +681,15 @@ namespace ComPDFKit.Controls.PDFControlUI
             CPDFArrowControl.LineType = lineType;
         }
 
+        public void InitWhenPolyLine()
+        {
+            FillColorStackPanel.Visibility = Visibility.Collapsed;
+            ArrowStackPanel.Visibility = Visibility.Collapsed;
+
+            FillColorPickerControl.ColorChanged -= FillColorPickerControl_ColorChanged;
+            CPDFArrowControl.ArrowChanged -= CPDFArrowControl_ArrowChanged;
+        }
+
         public void InitWithAnnotationType(CPDFAnnotationType annotationType)
         {
             currentAnnotationType = annotationType;
@@ -646,10 +711,34 @@ namespace ComPDFKit.Controls.PDFControlUI
                     TitleTextBlock.Text = LanguageHelper.PropertyPanelManager.GetString("Title_Line");
                     InitWhenArrowAndLine();
                     break;
+                case CPDFAnnotationType.PolyLine:
+                    TitleTextBlock.Text = LanguageHelper.PropertyPanelManager.GetString("Title_PolyLine");
+                    InitWhenPolyLine();
+                    break;
                 default:
                     throw new ArgumentException("Not Excepted Argument");
             }
             CPDFAnnotationPreviewerControl.DrawShapePreview(GetShapeData());
         }
-    }
+    
+        private void ClearNotePanelBinding()
+        {
+            annotParam = null;
+            annotCore = null;
+            viewControl = null;
+        }
+
+        /// <summary>
+        /// 清空批注输入框，同时断开它与上一条注释的绑定。
+        /// </summary>
+        /// <remarks>
+        /// 先断绑定再清文本：文本变化的处理会把内容写回当前绑定的注释，顺序反了会把
+        /// 上一条注释的批注清掉。
+        /// </remarks>
+        public void ClearNoteText()
+        {
+            ClearNotePanelBinding();
+            NoteTextBox.Text = string.Empty;
+        }
+}
 }

@@ -218,15 +218,68 @@ Module AnnotationTest
         image.UpdateAp()
     End Sub
 
+    Private Sub CreatePolygonAnnotation(document As CPDFDocument)
+        Dim page As CPDFPage = document.PageAtIndex(0)
+        Dim polygon As CPDFPolygonAnnotation = TryCast(page.CreateAnnot(C_ANNOTATION_TYPE.C_ANNOTATION_POLYGON), CPDFPolygonAnnotation)
+        ' The last vertex is connected back to the first; the rectangle is computed from the vertices.
+        polygon.SetPoints(New List(Of CPoint) From {
+            New CPoint(150, 450),
+            New CPoint(250, 450),
+            New CPoint(270, 520),
+            New CPoint(200, 570),
+            New CPoint(130, 520)
+        })
+        polygon.SetLineColor(New Byte() {255, 0, 0})
+        polygon.SetBgColor(New Byte() {0, 255, 0})
+        polygon.SetTransparency(128)
+        polygon.SetLineWidth(2)
+        polygon.SetBorderStyle(C_BORDER_STYLE.BS_SOLID, New Single() {})
+        polygon.UpdateAp()
+    End Sub
+
+    Private Sub CreatePolylineAnnotation(document As CPDFDocument)
+        Dim page As CPDFPage = document.PageAtIndex(0)
+        Dim polyline As CPDFPolylineAnnotation = TryCast(page.CreateAnnot(C_ANNOTATION_TYPE.C_ANNOTATION_POLYLINE), CPDFPolylineAnnotation)
+        ' The vertices are connected in order and the line stays open.
+        polyline.SetPoints(New List(Of CPoint) From {
+            New CPoint(300, 450),
+            New CPoint(350, 530),
+            New CPoint(400, 470),
+            New CPoint(450, 550)
+        })
+        ' No line ending at the start, an open arrow at the end.
+        polyline.SetLineType(C_LINE_TYPE.LINETYPE_NONE, C_LINE_TYPE.LINETYPE_ARROW)
+        polyline.SetLineColor(New Byte() {0, 0, 255})
+        polyline.SetTransparency(255)
+        polyline.SetLineWidth(2)
+        polyline.SetBorderStyle(C_BORDER_STYLE.BS_DASHDED, New Single() {4.0F, 2.0F})
+        polyline.UpdateAp()
+    End Sub
+
+    Private Sub CreateFileAttachmentAnnotation(document As CPDFDocument)
+        Dim page As CPDFPage = document.PageAtIndex(0)
+        Dim attachment As CPDFFileAttachmentAnnotation = TryCast(page.CreateAnnot(C_ANNOTATION_TYPE.C_ANNOTATION_FILEATTACHMENT), CPDFFileAttachmentAnnotation)
+        ' Embed the file; the second parameter is the name shown for the attachment.
+        attachment.SetFile("logo.png", "logo.png")
+        ' The description can only be set after the file is embedded.
+        attachment.SetFileDescription("ComPDFKit logo")
+        ' Icon: PushPin, Paperclip, Graph or Tag.
+        attachment.SetIconName("Paperclip")
+        attachment.SetRect(New CRect(500, 650, 520, 630))
+        attachment.UpdateAp()
+    End Sub
+
     Private Function CreateAnnots(document As CPDFDocument) As Boolean
         CreateFreetextAnnotation(document)
         CreateFreehandAnnotation(document)
         CreateShapeAnnotation(document)
         CreateNoteAnnotation(document)
-        CreateShapeAnnotation(document)
         CreateSoundAnnotation(document)
         CreateMarkupAnnotation(document)
         CreateStampAnnotation(document)
+        CreatePolygonAnnotation(document)
+        CreatePolylineAnnotation(document)
+        CreateFileAttachmentAnnotation(document)
         Dim path As String = outputPath & "\CreateAnnotsTest.pdf"
         If Not document.WriteToFilePath(path) Then
             Return False

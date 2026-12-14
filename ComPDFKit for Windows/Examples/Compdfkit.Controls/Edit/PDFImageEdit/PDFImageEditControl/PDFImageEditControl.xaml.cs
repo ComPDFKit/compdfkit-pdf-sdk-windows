@@ -3,7 +3,7 @@ using ComPDFKit.PDFDocument;
 using ComPDFKit.PDFPage;
 using ComPDFKit.PDFPage.Edit;
 using ComPDFKit.Tool;
-using ComPDFKit.Tool.UndoManger;
+using ComPDFKit.Tool.UndoManager;
 using ComPDFKit.Viewer.Helper;
 using ComPDFKitViewer;
 using Microsoft.Win32;
@@ -514,40 +514,78 @@ namespace ComPDFKit.Controls.Edit
             }
         }
 
+        /// <summary>
+        /// 把选中的图片导出到磁盘。
+        /// </summary>
+        /// <remarks>
+        /// SDK 的 ExtractImage 固定写 PNG（native 那边走的是 WriteBitmapToPng），和路径后缀
+        /// 无关，所以这里只给 .png，不提供其它格式。
+        /// </remarks>
         private void ImageExportBtn_Click(object sender, RoutedEventArgs e)
         {
-            if (ToolView != null)
+            GetImageArea(out List<CPDFEditImageArea> imageAreas, out _, out _);
+            imageAreas = imageAreas?.Where(item => item != null && item.IsValid()).ToList();
+            if (imageAreas == null || imageAreas.Count == 0)
             {
-                // Dictionary<int, List<Bitmap>> imageDict = PDFView.GetSelectedImages();
-                Dictionary<int, List<Bitmap>> imageDict = new Dictionary<int, List<Bitmap>>();
-                if (imageDict != null && imageDict.Count > 0)
-                {
-                    System.Windows.Forms.FolderBrowserDialog folderBrowser = new System.Windows.Forms.FolderBrowserDialog();
-                    if (folderBrowser.ShowDialog() == System.Windows.Forms.DialogResult.OK)
-                    {
-                        string choosePath = folderBrowser.SelectedPath;
-                        string openPath = choosePath;
-                        try
-                        {
-                            foreach (int pageIndex in imageDict.Keys)
-                            {
-                                List<Bitmap> imageList = imageDict[pageIndex];
-                                foreach (Bitmap image in imageList)
-                                {
-                                    string savePath = System.IO.Path.Combine(choosePath, Guid.NewGuid() + ".jpg");
-                                    image.Save(savePath, System.Drawing.Imaging.ImageFormat.Jpeg);
-                                    openPath = savePath;
-                                }
-                            }
-                            Process.Start("explorer", "/select,\"" + openPath + "\"");
-                        }
-                        catch (Exception ex)
-                        {
+                return;
+            }
 
-                        }
-                    }
+            string exportedPath = imageAreas.Count == 1
+                ? ExportSingleImage(imageAreas[0])
+                : ExportImagesToFolder(imageAreas);
+            if (string.IsNullOrEmpty(exportedPath))
+            {
+                return;
+            }
+
+            try
+            {
+                Process.Start("explorer", "/select,\"" + exportedPath + "\"");
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        /// <returns>导出成功的文件路径，失败或取消时为空。</returns>
+        private string ExportSingleImage(CPDFEditImageArea imageArea)
+        {
+            SaveFileDialog saveFileDialog = new SaveFileDialog
+            {
+                Filter = "PNG Image|*.png",
+                DefaultExt = ".png",
+                FileName = "Image_" + DateTime.Now.ToString("yyyyMMddHHmmss") + ".png"
+            };
+
+            if (saveFileDialog.ShowDialog() != true)
+            {
+                return string.Empty;
+            }
+
+            return imageArea.ExtractImage(saveFileDialog.FileName) ? saveFileDialog.FileName : string.Empty;
+        }
+
+        /// <returns>最后一个导出成功的文件路径，全部失败或取消时为空。</returns>
+        private string ExportImagesToFolder(List<CPDFEditImageArea> imageAreas)
+        {
+            System.Windows.Forms.FolderBrowserDialog folderBrowser = new System.Windows.Forms.FolderBrowserDialog();
+            if (folderBrowser.ShowDialog() != System.Windows.Forms.DialogResult.OK)
+            {
+                return string.Empty;
+            }
+
+            string exportedPath = string.Empty;
+            string namePrefix = "Image_" + DateTime.Now.ToString("yyyyMMddHHmmss") + "_";
+            for (int index = 0; index < imageAreas.Count; index++)
+            {
+                string savePath = System.IO.Path.Combine(folderBrowser.SelectedPath, namePrefix + index + ".png");
+                if (imageAreas[index].ExtractImage(savePath))
+                {
+                    exportedPath = savePath;
                 }
             }
+
+            return exportedPath;
         }
 
         private void ImageClipBtn_Click(object sender, RoutedEventArgs e)

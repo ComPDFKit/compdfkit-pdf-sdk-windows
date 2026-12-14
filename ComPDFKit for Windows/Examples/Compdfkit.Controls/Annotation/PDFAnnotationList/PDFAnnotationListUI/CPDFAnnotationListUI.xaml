@@ -123,6 +123,9 @@
                                 <Grid x:Name="NoteGrid" Visibility="{Binding BindProperty.CurrentAnnotationType, Converter={StaticResource AnnotArgsTypeToVisibilityConverter}, ConverterParameter = Note}">
                                     <Path Data="M13.5017 0.5H0.501709V10H2.99989V12.5L6.99989 10H13.5017V0.5ZM2.99989 3H7.79989V4.2H2.99989V3ZM2.99989 6H10.9999V7.2H2.99989V6Z" Fill="#43474D"></Path>
                                 </Grid>
+                                <Grid x:Name="FileAttachmentGrid" Visibility="{Binding BindProperty.CurrentAnnotationType, Converter={StaticResource AnnotArgsTypeToVisibilityConverter}, ConverterParameter = FileAttachment}">
+                                    <Path Data="M13.5 6.5L7.8 12.2A1.6 1.6 0 0 0 10.1 14.5L16 8.6A3.2 3.2 0 0 0 11.5 4.1L5.3 10.3A4.8 4.8 0 0 0 12.1 17.1L17 12.2" Stroke="#43474D" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"></Path>
+                                </Grid>
                                 <Grid x:Name="SquareGrid" Visibility="{Binding BindProperty.CurrentAnnotationType, Converter={StaticResource AnnotArgsTypeToVisibilityConverter}, ConverterParameter = Square}">
                                     <Path Data="M14 0.5H0V11.5H14V0.5ZM12.5 2V10H1.5V2H12.5Z" Fill="#43474D"></Path>
                                 </Grid>
@@ -160,6 +163,9 @@
                                 </Grid>
                                 <Grid x:Name="PolygonMeasureGrid" Visibility="{Binding BindProperty.CurrentAnnotationType, Converter={StaticResource AnnotArgsTypeToVisibilityConverter}, ConverterParameter = PolygonMeasure}">
                                     <Path Data="M1.37111 7.6963L10 1.42705L18.6289 7.6963L15.3329 17.8402H4.66705L1.37111 7.6963Z" Stroke="#43474D"></Path>
+                                </Grid>
+                                <Grid x:Name="PolyLineGrid" Visibility="{Binding BindProperty.CurrentAnnotationType, Converter={StaticResource AnnotArgsTypeToVisibilityConverter}, ConverterParameter = PolyLine}">
+                                    <Path Data="M1 15L5.5 4.5L10 11.5L14.5 1" Stroke="#43474D" StrokeThickness="1.5" StrokeLineJoin="Round"></Path>
                                 </Grid>
                                 <Grid x:Name="PolygonGrid" Visibility="{Binding BindProperty.CurrentAnnotationType, Converter={StaticResource AnnotArgsTypeToVisibilityConverter}, ConverterParameter = Polygon}">
                                     <Path Fill="#43474D">

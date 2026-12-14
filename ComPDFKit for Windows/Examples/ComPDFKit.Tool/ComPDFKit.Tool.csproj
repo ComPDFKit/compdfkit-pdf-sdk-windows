@@ -83,11 +83,11 @@
     <LangVersion>7.3</LangVersion>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="ComPDFKit.NET, Version=3.0.0.0, Culture=neutral, processorArchitecture=MSIL">
-      <HintPath>..\packages\ComPDFKit.NetFramework.3.0.0\lib\ComPDFKit.NET.dll</HintPath>
+    <Reference Include="ComPDFKit.NET, Version=3.2.0.0, Culture=neutral, processorArchitecture=MSIL">
+      <HintPath>..\packages\ComPDFKit.NetFramework.3.2.0\lib\ComPDFKit.NET.dll</HintPath>
     </Reference>
-    <Reference Include="ComPDFKit.Viewer, Version=3.0.0.0, Culture=neutral, processorArchitecture=MSIL">
-      <HintPath>..\packages\ComPDFKit.NetFramework.3.0.0\lib\ComPDFKit.Viewer.dll</HintPath>
+    <Reference Include="ComPDFKit.Viewer, Version=3.2.0.0, Culture=neutral, processorArchitecture=MSIL">
+      <HintPath>..\packages\ComPDFKit.NetFramework.3.2.0\lib\ComPDFKit.Viewer.dll</HintPath>
     </Reference>
     <Reference Include="PresentationCore" />
     <Reference Include="PresentationFramework" />
@@ -112,6 +112,7 @@
     <Compile Include="CPDFViewerTool.DataMethod.cs" />
     <Compile Include="CPDFViewerTool.FindReplace.cs" />
     <Compile Include="CPDFViewerTool.MultiSelectedRect.cs" />
+    <Compile Include="CPDFViewerTool.AIPageStatus.cs" />
     <Compile Include="CPDFViewerTool.PageSelected.cs" />
     <Compile Include="CPDFViewerTool.PDFCompareEffect.cs" />
     <Compile Include="CPDFViewerTool.SelectImage.cs" />
@@ -140,8 +141,12 @@
     <Compile Include="Help\ImportWin32.cs" />
     <Compile Include="Help\ParamConverter.cs" />
     <Compile Include="Help\PDFHelp.cs" />
+    <Compile Include="DocumentWorkerSettings.cs" />
     <Compile Include="PDFTextSearch.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="packages.config" />
     <Compile Include="CPDFToolManager.cs" />
     <Compile Include="SettingParam\AnnotParam.cs" />
     <Compile Include="SettingParam\AnnotParam\CircleParam.cs" />
@@ -154,6 +159,7 @@
     <Compile Include="SettingParam\AnnotParam\PolygonMeasureParam.cs" />
     <Compile Include="SettingParam\AnnotParam\PolyLineMeasureParam.cs" />
     <Compile Include="SettingParam\AnnotParam\RedactParam.cs" />
+    <Compile Include="SettingParam\AnnotParam\FileAttachmentParam.cs" />
     <Compile Include="SettingParam\AnnotParam\SoundParam.cs" />
     <Compile Include="SettingParam\AnnotParam\SquareParam.cs" />
     <Compile Include="SettingParam\AnnotParam\SquigglyParam.cs" />
@@ -174,37 +180,38 @@
     <Compile Include="SettingParam\PDFEditParam\ImageEditParam.cs" />
     <Compile Include="SettingParam\PDFEditParam\PDFEditParam.cs" />
     <Compile Include="SettingParam\PDFEditParam\TextEditParam.cs" />
-    <Compile Include="UndoManger\AnnotHistory.cs" />
-    <Compile Include="UndoManger\AnnotHistory\CircleAnnotHistory.cs" />
-    <Compile Include="UndoManger\AnnotHistory\FreeTextAnnotHistory.cs" />
-    <Compile Include="UndoManger\AnnotHistory\HighlightAnnotHistory.cs" />
-    <Compile Include="UndoManger\AnnotHistory\InkAnnotHistory.cs" />
-    <Compile Include="UndoManger\AnnotHistory\LineAnnotHistory.cs" />
-    <Compile Include="UndoManger\AnnotHistory\LineMeasureAnnotHistory.cs" />
-    <Compile Include="UndoManger\AnnotHistory\LinkAnnotHistory.cs" />
-    <Compile Include="UndoManger\AnnotHistory\PolygonAnnotHistory.cs" />
-    <Compile Include="UndoManger\AnnotHistory\PolygonMeasureAnnotHistory.cs" />
-    <Compile Include="UndoManger\AnnotHistory\PolyLineMeasureAnnotHistory.cs" />
-    <Compile Include="UndoManger\AnnotHistory\SoundAnnotHistory.cs" />
-    <Compile Include="UndoManger\FindReplaceHistory\FindReplaceHistory.cs" />
-    <Compile Include="UndoManger\FormHistory\CheckBoxHistory.cs" />
-    <Compile Include="UndoManger\FormHistory\ComboBoxHistory.cs" />
-    <Compile Include="UndoManger\FormHistory\ListBoxHistory.cs" />
-    <Compile Include="UndoManger\FormHistory\PushButtonHistory.cs" />
-    <Compile Include="UndoManger\FormHistory\RadioButtonHistory.cs" />
-    <Compile Include="UndoManger\FormHistory\SignatureHistory.cs" />
-    <Compile Include="UndoManger\FormHistory\TextBoxHistory.cs" />
-    <Compile Include="UndoManger\GroupHistory.cs" />
-    <Compile Include="UndoManger\MultiAnnotHistory.cs" />
-    <Compile Include="UndoManger\AnnotHistory\RedactAnnotHistory.cs" />
-    <Compile Include="UndoManger\AnnotHistory\ReferenceObject.cs" />
-    <Compile Include="UndoManger\AnnotHistory\SquareAnnotHistory.cs" />
-    <Compile Include="UndoManger\AnnotHistory\SquigglyAnnotHistory.cs" />
-    <Compile Include="UndoManger\AnnotHistory\StampAnnotHistory.cs" />
-    <Compile Include="UndoManger\AnnotHistory\StickyNoteAnnotHistory.cs" />
-    <Compile Include="UndoManger\AnnotHistory\StrikeoutAnnotHistory.cs" />
-    <Compile Include="UndoManger\AnnotHistory\UnderlineAnnotHistory.cs" />
-    <Compile Include="UndoManger\PDFEditHistory\PDFEditHistory.cs" />
+    <Compile Include="UndoManager\AnnotHistory.cs" />
+    <Compile Include="UndoManager\AnnotHistory\CircleAnnotHistory.cs" />
+    <Compile Include="UndoManager\AnnotHistory\FreeTextAnnotHistory.cs" />
+    <Compile Include="UndoManager\AnnotHistory\HighlightAnnotHistory.cs" />
+    <Compile Include="UndoManager\AnnotHistory\InkAnnotHistory.cs" />
+    <Compile Include="UndoManager\AnnotHistory\LineAnnotHistory.cs" />
+    <Compile Include="UndoManager\AnnotHistory\LineMeasureAnnotHistory.cs" />
+    <Compile Include="UndoManager\AnnotHistory\LinkAnnotHistory.cs" />
+    <Compile Include="UndoManager\AnnotHistory\PolygonAnnotHistory.cs" />
+    <Compile Include="UndoManager\AnnotHistory\PolygonMeasureAnnotHistory.cs" />
+    <Compile Include="UndoManager\AnnotHistory\PolyLineMeasureAnnotHistory.cs" />
+    <Compile Include="UndoManager\AnnotHistory\FileAttachmentAnnotHistory.cs" />
+    <Compile Include="UndoManager\AnnotHistory\SoundAnnotHistory.cs" />
+    <Compile Include="UndoManager\FindReplaceHistory\FindReplaceHistory.cs" />
+    <Compile Include="UndoManager\FormHistory\CheckBoxHistory.cs" />
+    <Compile Include="UndoManager\FormHistory\ComboBoxHistory.cs" />
+    <Compile Include="UndoManager\FormHistory\ListBoxHistory.cs" />
+    <Compile Include="UndoManager\FormHistory\PushButtonHistory.cs" />
+    <Compile Include="UndoManager\FormHistory\RadioButtonHistory.cs" />
+    <Compile Include="UndoManager\FormHistory\SignatureHistory.cs" />
+    <Compile Include="UndoManager\FormHistory\TextBoxHistory.cs" />
+    <Compile Include="UndoManager\GroupHistory.cs" />
+    <Compile Include="UndoManager\MultiAnnotHistory.cs" />
+    <Compile Include="UndoManager\AnnotHistory\RedactAnnotHistory.cs" />
+    <Compile Include="UndoManager\AnnotHistory\ReferenceObject.cs" />
+    <Compile Include="UndoManager\AnnotHistory\SquareAnnotHistory.cs" />
+    <Compile Include="UndoManager\AnnotHistory\SquigglyAnnotHistory.cs" />
+    <Compile Include="UndoManager\AnnotHistory\StampAnnotHistory.cs" />
+    <Compile Include="UndoManager\AnnotHistory\StickyNoteAnnotHistory.cs" />
+    <Compile Include="UndoManager\AnnotHistory\StrikeoutAnnotHistory.cs" />
+    <Compile Include="UndoManager\AnnotHistory\UnderlineAnnotHistory.cs" />
+    <Compile Include="UndoManager\PDFEditHistory\PDFEditHistory.cs" />
   </ItemGroup>
   <ItemGroup>
     <Page Include="CPDFViewerTool.xaml">
@@ -213,19 +220,20 @@
     </Page>
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Strings\AIStatus.resx" />
+    <EmbeddedResource Include="Strings\AIStatus.zh.resx">
+      <DependentUpon>AIStatus.resx</DependentUpon>
+    </EmbeddedResource>
     <EmbeddedResource Include="Resource\Cursor\Rotation.cur">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </EmbeddedResource>
   </ItemGroup>
-  <ItemGroup>
-    <None Include="packages.config" />
-  </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
-  <Import Project="..\packages\ComPDFKit.NetFramework.3.0.0\build\ComPDFKit.NetFramework.targets" Condition="Exists('..\packages\ComPDFKit.NetFramework.3.0.0\build\ComPDFKit.NetFramework.targets')" />
+  <Import Project="..\packages\ComPDFKit.NetFramework.3.2.0\build\ComPDFKit.NetFramework.targets" Condition="Exists('..\packages\ComPDFKit.NetFramework.3.2.0\build\ComPDFKit.NetFramework.targets')" />
   <Target Name="EnsureNuGetPackageBuildImports" BeforeTargets="PrepareForBuild">
     <PropertyGroup>
       <ErrorText>这台计算机上缺少此项目引用的 NuGet 程序包。使用“NuGet 程序包还原”可下载这些程序包。有关更多信息，请参见 http://go.microsoft.com/fwlink/?LinkID=322105。缺少的文件是 {0}。</ErrorText>
     </PropertyGroup>
-    <Error Condition="!Exists('..\packages\ComPDFKit.NetFramework.3.0.0\build\ComPDFKit.NetFramework.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\ComPDFKit.NetFramework.3.0.0\build\ComPDFKit.NetFramework.targets'))" />
+    <Error Condition="!Exists('..\packages\ComPDFKit.NetFramework.3.2.0\build\ComPDFKit.NetFramework.targets')" Text="$([System.String]::Format('$(ErrorText)', '..\packages\ComPDFKit.NetFramework.3.2.0\build\ComPDFKit.NetFramework.targets'))" />
   </Target>
 </Project>

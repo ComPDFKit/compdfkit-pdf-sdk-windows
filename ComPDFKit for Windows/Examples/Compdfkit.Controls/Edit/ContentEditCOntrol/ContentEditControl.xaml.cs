@@ -28,7 +28,7 @@ using MenuItem = System.Windows.Controls.MenuItem;
 using OpenFileDialog = Microsoft.Win32.OpenFileDialog;
 using UserControl = System.Windows.Controls.UserControl;
 using System.Linq;
-using ComPDFKit.Tool.UndoManger;
+using ComPDFKit.Tool.UndoManager;
 
 namespace ComPDFKit.Controls.PDFControl
 {
@@ -110,7 +110,11 @@ namespace ComPDFKit.Controls.PDFControl
                     {
                         CPDFViewerTool viewerTool = PdfViewControl.PDFViewTool;
                         CPDFViewer pdfViewer = viewerTool.GetCPDFViewer();
-                        return (pdfViewer.UndoManager.CanUndo | pdfViewer.UndoManager.CanRedo);
+                        // The undo stack alone is not enough: changing the content edit type
+                        // (switching AI on or off) clears it while the edits are still unsaved.
+                        // IsDocumentModified survives that and is cleared by a successful save.
+                        return pdfViewer.UndoManager.CanUndo | pdfViewer.UndoManager.CanRedo
+                            | viewerTool.IsDocumentModified;
                     }
                 }
                 catch (Exception ex)
@@ -531,7 +535,7 @@ namespace ComPDFKit.Controls.PDFControl
                     textEditParam.Transparency = 255;
                     pdfContentEditControl.SetPDFTextEditData(new List<TextEditParam> { textEditParam });
                     DefaultSettingParam defaultSettingParam = PdfViewControl.PDFViewTool.GetDefaultSettingParam();
-                    defaultSettingParam.SetPDFEditParamm(textEditParam);
+                    defaultSettingParam.SetPDFEditParam(textEditParam);
                     panelState.RightPanel = PanelState.RightPanelState.PropertyPanel;
                     PdfViewControl.PDFToolManager.SetCreateContentEditType(CPDFEditType.EditText);
                     PdfViewControl.PDFViewTool.SetCurrentEditType(CPDFEditType.EditText);
@@ -573,7 +577,7 @@ namespace ComPDFKit.Controls.PDFControl
                 PdfViewControl.PDFViewTool.GetCPDFViewer()?.UndoManager?.Undo();
                 PdfViewControl.PDFViewTool.SelectedEditAreaForIndex(-1, -1, false);
                 PdfViewControl.PDFViewTool.ClearLastSelectChars();
-                PdfViewControl.PDFViewTool.GetCPDFViewer().UpdateRenderFrame();
+                RefreshAfterContentEditHistory();
             }
         }
 
@@ -584,8 +588,23 @@ namespace ComPDFKit.Controls.PDFControl
                 PdfViewControl.PDFViewTool.GetCPDFViewer()?.UndoManager?.Redo();
                 PdfViewControl.PDFViewTool.SelectedEditAreaForIndex(-1, -1, false);
                 PdfViewControl.PDFViewTool.ClearLastSelectChars();
-                PdfViewControl.PDFViewTool.GetCPDFViewer().UpdateRenderFrame();
+                RefreshAfterContentEditHistory();
             }
+        }
+
+        /// <summary>
+        /// Undo/Redo 之后补画面：内容编辑已经局部补过就只把选中态收掉，否则整页刷新。
+        /// </summary>
+        private void RefreshAfterContentEditHistory()
+        {
+            if (PdfViewControl.PDFViewTool.ConsumeContentEditHistoryPatch())
+            {
+                // 上面刚把选中下标清成 -1，这一步让画面上的选中框跟着消失。
+                PdfViewControl.PDFViewTool.DrawSelectedEditAreaForIndex();
+                return;
+            }
+
+            PdfViewControl.PDFViewTool.GetCPDFViewer().UpdateRenderFrame();
         }
         #endregion
 
@@ -671,6 +690,13 @@ namespace ComPDFKit.Controls.PDFControl
                     {
                         ContextMenu.Items.Add(new MenuItem() { Header = LanguageHelper.CommonManager.GetString("Menu_Paste"), Command = ApplicationCommands.Paste, CommandTarget = (UIElement)sender });
                         ContextMenu.Items.Add(new MenuItem() { Header = LanguageHelper.CommonManager.GetString("Menu_MatchPaste"), Command = CustomCommands.PasteWithoutStyle, CommandTarget = (UIElement)sender });
+                        MenuItem importTable = new MenuItem()
+                        {
+                            Header = LanguageHelper.CommonManager.GetString("Menu_ImportTable"),
+                            IsEnabled = PdfViewControl.PDFViewTool.CanImportTableFromClipboard()
+                        };
+                        importTable.Click += (o, p) => PdfViewControl.PDFViewTool.ImportTableFromClipboard();
+                        ContextMenu.Items.Add(importTable);
                     }
                     break;
                 default:
@@ -901,7 +927,10 @@ namespace ComPDFKit.Controls.PDFControl
             if (PdfViewControl != null && PdfViewControl.PDFViewTool != null && CanUndo)
             {
                 PdfViewControl.PDFViewTool.GetCPDFViewer()?.UndoManager?.Undo();
-                PdfViewControl.PDFViewTool.GetCPDFViewer().UpdateRenderFrame();
+                if (!PdfViewControl.PDFViewTool.ConsumeContentEditHistoryPatch())
+                {
+                    PdfViewControl.PDFViewTool.GetCPDFViewer().UpdateRenderFrame();
+                }
             }
         }
 
@@ -910,24 +939,60 @@ namespace ComPDFKit.Controls.PDFControl
             if (PdfViewControl != null && PdfViewControl.PDFViewTool != null && CanRedo)
             {
                 PdfViewControl.PDFViewTool.GetCPDFViewer()?.UndoManager?.Redo();
-                PdfViewControl.PDFViewTool.GetCPDFViewer().UpdateRenderFrame();
+                if (!PdfViewControl.PDFViewTool.ConsumeContentEditHistoryPatch())
+                {
+                    PdfViewControl.PDFViewTool.GetCPDFViewer().UpdateRenderFrame();
+                }
             }
         }
 
         private void CreateTextEditMenu(object sender, ref ContextMenu menu)
         {
             int index = -1;
-            CPDFEditTextArea textArea =
-                PdfViewControl.PDFToolManager.GetSelectedEditAreaObject(ref index) as CPDFEditTextArea;
-            if (textArea != null)
+            CPDFEditArea selectedArea = PdfViewControl.PDFToolManager.GetSelectedEditAreaObject(ref index);
+            CPDFEditTextArea textArea = selectedArea as CPDFEditTextArea;
+            bool isTable = PdfViewControl.PDFViewTool.CanCopyCurrentTable();
+            if (textArea != null || isTable)
             {
                 if (PdfViewControl.PDFToolManager.GetDocument().GetPermissionsInfo().AllowsCopying)
                 {
-                    menu.Items.Add(new MenuItem() { Header = LanguageHelper.CommonManager.GetString("Menu_Copy"), Command = ApplicationCommands.Copy, CommandTarget = (UIElement)sender });
+                    MenuItem copy = new MenuItem()
+                    {
+                        Header = LanguageHelper.CommonManager.GetString("Menu_Copy")
+                    };
+                    if (isTable)
+                    {
+                        copy.Click += (o, p) => PdfViewControl.PDFViewTool.CopyCurrentTable();
+                    }
+                    else
+                    {
+                        copy.Command = ApplicationCommands.Copy;
+                        copy.CommandTarget = (UIElement)sender;
+                    }
+                    menu.Items.Add(copy);
                 }
                 menu.Items.Add(new MenuItem() { Header = LanguageHelper.CommonManager.GetString("Menu_Cut"), Command = ApplicationCommands.Cut, CommandTarget = (UIElement)sender });
                 menu.Items.Add(new MenuItem() { Header = LanguageHelper.CommonManager.GetString("Menu_Delete"), Command = ApplicationCommands.Delete, CommandTarget = (UIElement)sender });
                 menu.Items.Add(new MenuItem() { Header = LanguageHelper.CommonManager.GetString("Menu_Paste"), Command = ApplicationCommands.Paste, CommandTarget = (UIElement)sender });
+
+                if (PdfViewControl.PDFToolManager.GetDocument().GetPermissionsInfo().AllowsCopying &&
+                    PdfViewControl.PDFViewTool.CanCopyCurrentTableToClipboard())
+                {
+                    MenuItem copyTableData = new MenuItem()
+                    {
+                        Header = LanguageHelper.CommonManager.GetString("Menu_CopyTableData")
+                    };
+                    copyTableData.Click += (o, p) => PdfViewControl.PDFViewTool.CopyCurrentTableToClipboard();
+                    menu.Items.Add(copyTableData);
+                }
+
+                MenuItem splitTextBlock = new MenuItem()
+                {
+                    Header = LanguageHelper.CommonManager.GetString("Menu_SplitTextBlock"),
+                    IsEnabled = PdfViewControl.PDFViewTool.CanSplitCurrentTextArea()
+                };
+                splitTextBlock.Click += (o, p) => PdfViewControl.PDFViewTool.SplitCurrentTextArea();
+                menu.Items.Add(splitTextBlock);
             }
             else
             {
@@ -1161,6 +1226,14 @@ namespace ComPDFKit.Controls.PDFControl
             menu.Items.Add(new MenuItem() { Header = LanguageHelper.CommonManager.GetString("Menu_Cut"), Command = ApplicationCommands.Cut, CommandTarget = (UIElement)sender });
             menu.Items.Add(new MenuItem() { Header = LanguageHelper.CommonManager.GetString("Menu_Delete"), Command = ApplicationCommands.Delete, CommandTarget = (UIElement)sender });
             menu.Items.Add(new MenuItem() { Header = LanguageHelper.CommonManager.GetString("Menu_Paste"), Command = ApplicationCommands.Paste, CommandTarget = (UIElement)sender });
+
+            MenuItem mergeTextBlocks = new MenuItem()
+            {
+                Header = LanguageHelper.CommonManager.GetString("Menu_MergeTextBlocks"),
+                IsEnabled = PdfViewControl.PDFViewTool.CanMergeSelectedTextAreas()
+            };
+            mergeTextBlocks.Click += (o, p) => PdfViewControl.PDFViewTool.MergeSelectedTextAreas();
+            menu.Items.Add(mergeTextBlocks);
         }
     }
 }

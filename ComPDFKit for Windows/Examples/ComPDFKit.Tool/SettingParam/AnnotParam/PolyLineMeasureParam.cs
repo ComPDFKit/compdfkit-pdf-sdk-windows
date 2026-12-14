@@ -27,6 +27,12 @@ namespace ComPDFKit.Tool
         public bool IsBold { get; set; }
         public bool IsItalic { get; set; }
         public C_BORDER_STYLE BorderStyle { get; set; }
+
+        /// <summary>
+        /// False for a plain polyline annotation: no measurement text or scale is written.
+        /// </summary>
+        public bool IsMeasure { get; set; } = true;
+
         public CPDFMeasureInfo measureInfo { get; set; } =
             new CPDFMeasureInfo
             {
@@ -64,7 +70,7 @@ namespace ComPDFKit.Tool
 
             if (SavePoints != null)
             {
-                polygonTransfer.SavePoints.CopyTo(SavePoints.ToArray());
+                polygonTransfer.SavePoints = new List<CPoint>(SavePoints);
             }
 
             if (FontColor != null)
@@ -100,6 +106,7 @@ namespace ComPDFKit.Tool
             polygonTransfer.IsBold = IsBold;
             polygonTransfer.IsItalic = IsItalic;
             polygonTransfer.BorderStyle = BorderStyle;
+            polygonTransfer.IsMeasure = IsMeasure;
 
             return true;
         }

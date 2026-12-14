@@ -536,7 +536,7 @@ namespace ComPDFKit.Controls.Comparison
             }
             byte[] bmpData = new byte[imageWidth * imageHeight * 4];
 
-            await Task.Run(() => page.RenderPageBitmap(0, 0, imageWidth, imageHeight, 0xFFFFFFFF, bmpData, 1, true));
+            await Task.Run(() => ComPDFKit.Controls.Helper.PageRenderHelper.RenderPageBitmap(page, 0, 0, imageWidth, imageHeight, 0xFFFFFFFF, bmpData, 1, true));
             if (pdfViewer == LeftViewer && OnLeftThumbnailGenerated != null)
             {
                 OnLeftThumbnailGenerated(pageIndex, bmpData, imageWidth, imageHeight);

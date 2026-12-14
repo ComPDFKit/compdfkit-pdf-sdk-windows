@@ -21,11 +21,35 @@ namespace ComPDFKit.Tool
         }
 
         #region DefaultAnnot
+
+        /// <summary>
+        /// 本次是否允许套用参数里的批注内容。
+        /// </summary>
+        /// <remarks>
+        /// 批注是某一条注释自己的内容，不是创建样式。属性面板改完批注会把整份参数存成
+        /// 该类型的默认值，新建注释若照搬默认值，下一条就会自带上一条的批注。
+        /// 只有调用方明确给了参数（撤销/重做、粘贴、按已有注释重建）时才套用。
+        /// </remarks>
+        private bool applyAnnotParamContent = true;
+
         public void CreateDefaultAnnot(CPDFAnnotation cPDFAnnotation, C_ANNOTATION_TYPE annotType, AnnotParam annotParam)
         {
             if (cPDFAnnotation == null || !cPDFAnnotation.IsValid())
                 return;
 
+            applyAnnotParamContent = annotParam != null;
+            try
+            {
+                CreateDefaultAnnotCore(cPDFAnnotation, annotType, annotParam);
+            }
+            finally
+            {
+                applyAnnotParamContent = true;
+            }
+        }
+
+        private void CreateDefaultAnnotCore(CPDFAnnotation cPDFAnnotation, C_ANNOTATION_TYPE annotType, AnnotParam annotParam)
+        {
             switch (annotType)
             {
                 case C_ANNOTATION_TYPE.C_ANNOTATION_NONE:
@@ -101,6 +125,7 @@ namespace ComPDFKit.Tool
                 case C_ANNOTATION_TYPE.C_ANNOTATION_POPUP:
                     break;
                 case C_ANNOTATION_TYPE.C_ANNOTATION_FILEATTACHMENT:
+                    DefaultFileAttachmentAnnot(cPDFAnnotation, annotParam);
                     break;
                 case C_ANNOTATION_TYPE.C_ANNOTATION_SOUND:
                     DefaultSoundAnnot(cPDFAnnotation, annotParam);
@@ -138,7 +163,7 @@ namespace ComPDFKit.Tool
                 return;
             }
 
-            if (!string.IsNullOrEmpty(annotParam.Content))
+            if (applyAnnotParamContent && !string.IsNullOrEmpty(annotParam.Content))
             {
                 cPDFAnnotation.SetContent(annotParam.Content);
             }
@@ -679,6 +704,34 @@ namespace ComPDFKit.Tool
             DefaultAnnot(cPDFAnnotation, soundParam);
         }
 
+        private void DefaultFileAttachmentAnnot(CPDFAnnotation cPDFAnnotation, AnnotParam annotParam)
+        {
+            CPDFFileAttachmentAnnotation attachment = cPDFAnnotation as CPDFFileAttachmentAnnotation;
+            if (attachment == null)
+            {
+                return;
+            }
+
+            FileAttachmentParam attachmentParam = annotParam as FileAttachmentParam;
+            if (attachmentParam == null)
+            {
+                attachmentParam = GetDefaultSettingParam().FileAttachmentParamDef;
+            }
+            if (attachmentParam == null)
+            {
+                return;
+            }
+
+            // Icon-sized at the origin; placing it where the user clicked happens on mouse up.
+            attachment.SetRect(new Import.CRect(0, FileAttachmentParam.DefaultIconSize, FileAttachmentParam.DefaultIconSize, 0));
+            if (!string.IsNullOrEmpty(attachmentParam.IconName))
+            {
+                attachment.SetIconName(attachmentParam.IconName);
+            }
+            UndoManager.FileAttachmentAnnotHistory.EmbedFile(attachment, attachmentParam);
+            DefaultAnnot(cPDFAnnotation, attachmentParam);
+        }
+
         private void DefaultRedactAnnot(CPDFAnnotation cPDFAnnotation, AnnotParam annotParam)
         {
             CPDFRedactAnnotation redactAnnotation = (cPDFAnnotation as CPDFRedactAnnotation);
@@ -877,10 +930,6 @@ namespace ComPDFKit.Tool
             {
                 return;
             }
-            if (!PolyAnnotation.IsMeasured() && annotParam != null)
-            {
-                return;
-            }
             PolyLineMeasureParam lineMeasureParam;
             if (annotParam == null)
             {
@@ -891,6 +940,10 @@ namespace ComPDFKit.Tool
             else
             {
                 lineMeasureParam = annotParam as PolyLineMeasureParam;
+            }
+            if (lineMeasureParam == null)
+            {
+                return;
             }
             if (lineMeasureParam.LineColor != null)
             {
@@ -910,22 +963,26 @@ namespace ComPDFKit.Tool
                 }
             }
 
-            CTextAttribute textAttribute = new CTextAttribute();
-            textAttribute.FontColor = lineMeasureParam.FontColor;
-            textAttribute.FontSize = (float)lineMeasureParam.FontSize;
-            textAttribute.FontName = CFontNameHelper.ObtainFontName(CFontNameHelper.GetFontType(lineMeasureParam.FontName),
-                        lineMeasureParam.IsBold,
-                        lineMeasureParam.IsItalic);
-            PolyAnnotation.SetTextAttribute(textAttribute);
-            if (lineMeasureParam.measureInfo != null)
+            // A plain polyline annotation gets no measurement text or scale.
+            if (lineMeasureParam.IsMeasure)
             {
-                CPDFPerimeterMeasure polygonMeasure = PolyAnnotation.GetPerimeterMeasure();
-                if (polygonMeasure != null)
+                CTextAttribute textAttribute = new CTextAttribute();
+                textAttribute.FontColor = lineMeasureParam.FontColor;
+                textAttribute.FontSize = (float)lineMeasureParam.FontSize;
+                textAttribute.FontName = CFontNameHelper.ObtainFontName(CFontNameHelper.GetFontType(lineMeasureParam.FontName),
+                            lineMeasureParam.IsBold,
+                            lineMeasureParam.IsItalic);
+                PolyAnnotation.SetTextAttribute(textAttribute);
+                if (lineMeasureParam.measureInfo != null)
                 {
-                    polygonMeasure.SetMeasureInfo(lineMeasureParam.measureInfo);
-                    polygonMeasure.SetMeasureScale(lineMeasureParam.measureInfo.RulerBase, lineMeasureParam.measureInfo.RulerBaseUnit,
-                                                   lineMeasureParam.measureInfo.RulerTranslate, lineMeasureParam.measureInfo.RulerTranslateUnit);
-                    polygonMeasure.UpdateAnnotMeasure();
+                    CPDFPerimeterMeasure polygonMeasure = PolyAnnotation.GetPerimeterMeasure();
+                    if (polygonMeasure != null)
+                    {
+                        polygonMeasure.SetMeasureInfo(lineMeasureParam.measureInfo);
+                        polygonMeasure.SetMeasureScale(lineMeasureParam.measureInfo.RulerBase, lineMeasureParam.measureInfo.RulerBaseUnit,
+                                                       lineMeasureParam.measureInfo.RulerTranslate, lineMeasureParam.measureInfo.RulerTranslateUnit);
+                        polygonMeasure.UpdateAnnotMeasure();
+                    }
                 }
             }
             DefaultAnnot(cPDFAnnotation, lineMeasureParam);

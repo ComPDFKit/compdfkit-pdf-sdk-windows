@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -18,6 +17,23 @@ namespace ComPDFKit.Controls.PDFControl
         MultiSig,
         Unknown,
     }
+
+    internal static class SignatureStatusMapper
+    {
+        internal static SignatureStatus GetStatus(CPDFSignature signature)
+        {
+            switch (signature.GetSignState())
+            {
+                case CPDFSignState.SignSuccess:
+                    return SignatureStatus.Valid;
+                case CPDFSignState.SignUnknow:
+                    return SignatureStatus.Unknown;
+                default:
+                    return SignatureStatus.Invalid;
+            }
+        }
+    }
+
     public partial class SignatureStatusBarControl : UserControl, INotifyPropertyChanged
     {
         private string _messageString;
@@ -26,8 +42,8 @@ namespace ComPDFKit.Controls.PDFControl
             get => _messageString;
             set => UpdateProper(ref _messageString, value);
         }
-        private string validString = LanguageHelper.SigManager.GetString("Text_SignerValid");
-        private string invalidString = LanguageHelper.SigManager.GetString("Text_SignerInvalid");
+        private string validString = LanguageHelper.SigManager.GetString("Text_SigValid");
+        private string invalidString = LanguageHelper.SigManager.GetString("Text_SigInvalid");
         private string multiSigString = LanguageHelper.SigManager.GetString("Text_MultiSig");
         private string unknownString = LanguageHelper.SigManager.GetString("Text_SigUnknown");
 
@@ -73,7 +89,6 @@ namespace ComPDFKit.Controls.PDFControl
                     MessageString = invalidString;
                     break;
                 case SignatureStatus.MultiSig:
-                    InvalidBorder.Visibility = Visibility.Visible;
                     Visibility = Visibility.Visible;
                     MessageString = multiSigString;
                     break;
@@ -90,33 +105,7 @@ namespace ComPDFKit.Controls.PDFControl
             SignatureStatus status;
             if (signatureList.Count == 1)
             {
-                bool isTrusted = true;
-                bool isVerified = true;
-                bool notModified = true;
-                foreach (var signature in signatureList)
-                {
-                    CPDFSigner signer = signature.SignerList.First();
-                    if(signer.IsSignVerified == false)
-                        isVerified = false;
-                    if (signer.IsCertTrusted == false)
-                        isTrusted = false;
-                    if (signature.ModifyInfoList.Count > 0)
-                        notModified = false;
-                }
-                
-                
-                if (isTrusted && isVerified && notModified)
-                {
-                    status = SignatureStatus.Valid;
-                }
-                else if (!isTrusted && isVerified && notModified)
-                {
-                    status = SignatureStatus.Unknown;
-                }
-                else
-                {
-                    status = SignatureStatus.Invalid;
-                }
+                status = SignatureStatusMapper.GetStatus(signatureList[0]);
             }
             else if (signatureList.Count > 1)
             {

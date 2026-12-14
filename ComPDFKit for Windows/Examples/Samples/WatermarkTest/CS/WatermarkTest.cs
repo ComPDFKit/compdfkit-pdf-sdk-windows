@@ -108,7 +108,7 @@ namespace WatermarkTest
             watermark.SetVerticalSpacing(10);
             watermark.SetHorizontalSpacing(10);
             watermark.CreateWatermark();
-            string path = outputPath + "\\AddTextWatermarkTest.pdf";
+            string path = Path.Combine(outputPath, "AddTextWatermarkTest.pdf");
             if (!document.WriteToFilePath(path))
             {
                 return false;
@@ -167,7 +167,7 @@ namespace WatermarkTest
             watermark.SetHorizontalSpacing(10);
             watermark.CreateWatermark();
 
-            string path = outputPath + "\\AddImageWatermarkTest.pdf";
+            string path = Path.Combine(outputPath, "AddImageWatermarkTest.pdf");
             if (!document.WriteToFilePath(path))
             {
                 return false;
@@ -183,7 +183,7 @@ namespace WatermarkTest
         static private bool DeleteWatermark(CPDFDocument watermarkDocument)
         {
             watermarkDocument.DeleteWatermarks();
-            string path = outputPath + "\\DeleteWatermarkTest.pdf";
+            string path = Path.Combine(outputPath, "DeleteWatermarkTest.pdf");
             if (!watermarkDocument.WriteToFilePath(path))
             {
                 return false;

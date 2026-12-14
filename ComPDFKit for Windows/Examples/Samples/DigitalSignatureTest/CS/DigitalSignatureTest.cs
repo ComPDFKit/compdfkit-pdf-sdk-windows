@@ -95,7 +95,7 @@ namespace DigitalSignatureTest
 
             string info = "/C=SG/O=ComPDFKit/D=R&D Department/CN=Alan/emailAddress=xxxx@example.com";
             string password = "ComPDFKit";
-            string filePath = outputPath + "\\Certificate.pfx";
+            string filePath = Path.Combine(outputPath, "Certificate.pfx");
             if (CPDFPKCS12CertHelper.GeneratePKCS12Cert(info, password, filePath, CPDFCertUsage.CPDFCertUsageAll, true))
             {
                 Console.WriteLine("File saved in " + filePath);
@@ -299,7 +299,7 @@ namespace DigitalSignatureTest
         /// To verify the trustworthiness of a certificate, 
         /// you need to verify that all certificates in the certificate chain are trustworthy.
         /// 
-        /// In ComPDFKit，this progess is automatic.
+        /// In ComPDFKit, this process is automatic.
         /// You should call the "CPDFSignatureCertificate.CheckCertificateIsTrusted" first.
         /// then you can view the "CPDFSignatureCertificate.IsTrusted" property.
         /// </summary>

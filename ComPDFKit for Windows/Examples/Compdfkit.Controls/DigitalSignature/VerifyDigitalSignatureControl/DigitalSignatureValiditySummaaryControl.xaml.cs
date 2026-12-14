@@ -25,7 +25,6 @@ namespace ComPDFKit.Controls.PDFControl
 
         public void InitWithSignature(CPDFSignature signature)
         {
-            bool isSignVerified = signature.SignerList.First().IsSignVerified;
             bool isCertTrusted = signature.SignerList.First().IsCertTrusted;
             bool isDocModified = signature.ModifyInfoList.Count > 0;
             bool isExpired = DateTime.Now >
@@ -41,20 +40,19 @@ namespace ComPDFKit.Controls.PDFControl
                 validitySummaryString += LanguageHelper.SigManager.GetString("Text_SignerInvalid") + "\n\n";
             }
 
-            if(isDocModified || (!isSignVerified && !isCertTrusted))
+            switch (SignatureStatusMapper.GetStatus(signature))
             {
-                validitySummaryString += LanguageHelper.SigManager.GetString("Text_SigInvalid") + "\n\n";
-            }
-            else if (isSignVerified && isCertTrusted)
-            {
-                validitySummaryString += LanguageHelper.SigManager.GetString("Text_SigValid") + "\n\n";
+                case SignatureStatus.Valid:
+                    validitySummaryString += LanguageHelper.SigManager.GetString("Text_SigValid") + "\n\n";
+                    break;
+                case SignatureStatus.Unknown:
+                    validitySummaryString += LanguageHelper.SigManager.GetString("Text_SigUnknown") + "\n\n";
+                    break;
+                default:
+                    validitySummaryString += LanguageHelper.SigManager.GetString("Text_SigInvalid") + "\n\n";
+                    break;
             }
 
-            else if(isSignVerified && !isCertTrusted)
-            {
-                validitySummaryString += LanguageHelper.SigManager.GetString("Text_SigUnknown") + "\n\n";
-            }
-            
             if(isExpired)
             {
                 validitySummaryString += LanguageHelper.SigManager.GetString("Text_SigExpired") + "\n\n";

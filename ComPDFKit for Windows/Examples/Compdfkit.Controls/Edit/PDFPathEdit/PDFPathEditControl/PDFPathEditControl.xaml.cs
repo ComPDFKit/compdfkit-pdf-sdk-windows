@@ -3,7 +3,7 @@ using ComPDFKit.PDFDocument;
 using ComPDFKit.PDFPage;
 using ComPDFKit.PDFPage.Edit;
 using ComPDFKit.Tool;
-using ComPDFKit.Tool.UndoManger;
+using ComPDFKit.Tool.UndoManager;
 using ComPDFKit.Viewer.Helper;
 using ComPDFKitViewer;
 using System;
@@ -110,7 +110,7 @@ namespace ComPDFKit.Controls.Edit
                 Color[2] = newBrush.Color.B;
                 EditEvents.FirstOrDefault().StrokeColor = Color;
                 DefaultSettingParam defaultSettingParam = ToolView.GetDefaultSettingParam();
-                defaultSettingParam.SetPDFEditParamm(EditEvents.FirstOrDefault());
+                defaultSettingParam.SetPDFEditParam(EditEvents.FirstOrDefault());
             }
         }
 
@@ -161,7 +161,7 @@ namespace ComPDFKit.Controls.Edit
                 Color[2] = newBrush.Color.B;
                 EditEvents.FirstOrDefault().FillColor = Color;
                 DefaultSettingParam defaultSettingParam = ToolView.GetDefaultSettingParam();
-                defaultSettingParam.SetPDFEditParamm(EditEvents.FirstOrDefault());
+                defaultSettingParam.SetPDFEditParam(EditEvents.FirstOrDefault());
             }
         }
 

@@ -3,7 +3,7 @@ using ComPDFKit.PDFAnnotation;
 using ComPDFKit.PDFDocument;
 using ComPDFKit.PDFPage;
 using ComPDFKit.Tool.Help;
-using ComPDFKit.Tool.UndoManger;
+using ComPDFKit.Tool.UndoManager;
 using ComPDFKit.Viewer.Layer;
 using ComPDFKitViewer;
 using ComPDFKitViewer.Annot;
@@ -276,7 +276,8 @@ namespace ComPDFKit.Tool.DrawTool
             List<AnnotParam> paramNewList = new List<AnnotParam>();
 
             PDFViewer.GetPointPageInfo(mouseEndPoint, out int index, out Rect checkpaintRect, out Rect checkpageBound);
-         
+            bool erasedAny = false;
+
             foreach (var item in annotControlList)
             {
                 AnnotData coreAnnotData = item.GetAnnotData();
@@ -287,6 +288,10 @@ namespace ComPDFKit.Tool.DrawTool
                 }
                 InkAnnot ink = item as InkAnnot;
                 int Tag = ErasePoint(ink, eraseRect);
+                if (Tag >= 0)
+                {
+                    erasedAny = true;
+                }
                 if (Tag == 1)
                 {
                     CPDFAnnotation delAnnot = item.GetAnnotData().Annot;
@@ -323,6 +328,19 @@ namespace ComPDFKit.Tool.DrawTool
             if(paramList.Count > 0)
             {
                 DeleteChanged?.Invoke(this, paramNewList);
+            }
+
+            // Direct2D keeps ink out of the WPF overlay and redraws it from the SDK path each
+            // frame, so the visual ErasePoint rebuilt is never composited - without a frame the
+            // erased segment stayed on screen until a scroll triggered one. WPF needs no such
+            // request: it composites that visual itself.
+            //
+            // Asks whether Direct2D is actually presenting, not whether the backend was set to
+            // Direct2D explicitly: the default is Auto, under which UseDirect2DRendering reads
+            // false on a viewer that is running on Direct2D - so this branch would never run.
+            if (erasedAny && PDFViewer?.IsDirect2DPresentationActive == true)
+            {
+                PDFViewer.InvalidateVisual();
             }
         }
     }

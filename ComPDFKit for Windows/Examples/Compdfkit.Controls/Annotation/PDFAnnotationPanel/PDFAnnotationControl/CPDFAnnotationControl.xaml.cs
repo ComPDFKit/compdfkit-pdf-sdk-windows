@@ -42,6 +42,7 @@ namespace ComPDFKit.Controls.PDFControl
         private CPDFShapeUI pdfSquareUI;
         private CPDFShapeUI pdfCircleUI;
         private CPDFShapeUI pdfLineUI;
+        private CPDFShapeUI pdfPolyLineUI;
         private CPDFShapeUI pdfArrowUI;
         private CPDFCloudUI pdfCloudUI;
         private CPDFFreehandUI pdfFreehandUI;
@@ -100,7 +101,8 @@ namespace ComPDFKit.Controls.PDFControl
         {
             if (e.IsCreate)
             {
-                if (currentAnnotationType == CPDFAnnotationType.Image || currentAnnotationType == CPDFAnnotationType.Stamp || currentAnnotationType == CPDFAnnotationType.Signature)
+                if (currentAnnotationType == CPDFAnnotationType.Image || currentAnnotationType == CPDFAnnotationType.Stamp
+                    || currentAnnotationType == CPDFAnnotationType.Signature || currentAnnotationType == CPDFAnnotationType.FileAttachment)
                 {
                     pdfViewerControl.SetToolType(ToolType.Pan);
                     pdfViewerControl.SetIsVisibleCustomMouse(false);
@@ -150,6 +152,7 @@ namespace ComPDFKit.Controls.PDFControl
                 case CPDFAnnotationType.Circle:
                 case CPDFAnnotationType.Line:
                 case CPDFAnnotationType.Arrow:
+                case CPDFAnnotationType.PolyLine:
                     (annotationPanel as CPDFShapeUI).PropertyChanged -= CPDFAnnotationControl_PropertyChanged;
                     (annotationPanel as CPDFShapeUI).PropertyChanged += CPDFAnnotationControl_PropertyChanged;
                     SetAnnotationProperty((annotationPanel as CPDFShapeUI).GetShapeData());
@@ -374,6 +377,28 @@ namespace ComPDFKit.Controls.PDFControl
                             lineParam.Content = lineData.Note;
                         }
                         pdfViewerControl.SetCreateAnnotType(C_ANNOTATION_TYPE.C_ANNOTATION_LINE);
+                    }
+                    break;
+
+                case CPDFAnnotationType.PolyLine:
+                    {
+                        CPDFLineShapeData lineData = pdfAnnotationData as CPDFLineShapeData;
+                        // A plain polyline: same annotation type as the measuring tool, without measurement.
+                        PolyLineMeasureParam polyLineParam = new PolyLineMeasureParam()
+                        {
+                            CurrentType = C_ANNOTATION_TYPE.C_ANNOTATION_POLYLINE,
+                            IsMeasure = false
+                        };
+                        polyLineParam.LineColor = new byte[] { lineData.BorderColor.R, lineData.BorderColor.G, lineData.BorderColor.B };
+                        polyLineParam.LineWidth = lineData.Thickness;
+                        polyLineParam.Transparency = Convert.ToByte(lineData.Opacity * 255);
+                        ParamConverter.ParseDashStyle(lineData.DashStyle, out float[] LineDash, out C_BORDER_STYLE BorderStyle);
+                        polyLineParam.LineDash = LineDash;
+                        polyLineParam.BorderStyle = BorderStyle;
+                        polyLineParam.Author = CPDFMarkupData.Author;
+                        polyLineParam.Content = lineData.Note;
+                        annotHandlerEventArgs = polyLineParam;
+                        pdfViewerControl.SetCreateAnnotType(C_ANNOTATION_TYPE.C_ANNOTATION_POLYLINE);
                     }
                     break;
 
@@ -853,6 +878,14 @@ namespace ComPDFKit.Controls.PDFControl
                     annotationPanel = pdfLineUI;
                     (annotationPanel as CPDFShapeUI).InitWithAnnotationType(annotationType);
                     break;
+                case CPDFAnnotationType.PolyLine:
+                    if (pdfPolyLineUI == null)
+                    {
+                        pdfPolyLineUI = new CPDFShapeUI();
+                    }
+                    annotationPanel = pdfPolyLineUI;
+                    (annotationPanel as CPDFShapeUI).InitWithAnnotationType(annotationType);
+                    break;
                 case CPDFAnnotationType.Freehand:
                     if (pdfFreehandUI == null)
                     {
@@ -931,6 +964,27 @@ namespace ComPDFKit.Controls.PDFControl
                         ClearAnnotationBar?.Invoke(this, EventArgs.Empty);
                     }
                     ClearPanel();
+                    break;
+                case CPDFAnnotationType.FileAttachment:
+                    {
+                        OpenFileDialog openAttachmentDialog = new OpenFileDialog();
+                        openAttachmentDialog.Filter = "All Files(*.*)|*.*";
+                        if (openAttachmentDialog.ShowDialog() == true)
+                        {
+                            FileAttachmentParam attachmentParam = new FileAttachmentParam();
+                            attachmentParam.FilePath = openAttachmentDialog.FileName;
+                            attachmentParam.FileName = Path.GetFileName(openAttachmentDialog.FileName);
+                            pdfViewerControl.SetToolType(ToolType.CreateAnnot);
+                            pdfViewerControl.SetCreateAnnotType(C_ANNOTATION_TYPE.C_ANNOTATION_FILEATTACHMENT);
+                            pdfViewerControl.SetAnnotParam(attachmentParam);
+                        }
+                        else
+                        {
+                            pdfViewerControl.SetToolType(ToolType.Pan);
+                            ClearAnnotationBar?.Invoke(this, EventArgs.Empty);
+                        }
+                        ClearPanel();
+                    }
                     break;
                 case CPDFAnnotationType.Image:
                     StampParam stampParam = new StampParam();
@@ -1109,6 +1163,25 @@ namespace ComPDFKit.Controls.PDFControl
                     }
                     break;
 
+                case C_ANNOTATION_TYPE.C_ANNOTATION_POLYLINE:
+                    {
+                        // Measuring polylines have their own panel in measure mode; only plain ones get the shape panel.
+                        CPDFPolylineAnnotation polylineAnnot = baseAnnot.GetAnnotData().Annot as CPDFPolylineAnnotation;
+                        if (polylineAnnot == null || polylineAnnot.IsMeasured())
+                        {
+                            tempAnnotationPanel = null;
+                            break;
+                        }
+                        tempAnnotationPanel = new CPDFShapeUI();
+                        (tempAnnotationPanel as CPDFShapeUI).InitWithAnnotationType(CPDFAnnotationType.PolyLine);
+                        AnnotParam annotParam = ParamConverter.CPDFDataConverterToAnnotParam(
+                                                               pdfViewerControl.PDFViewTool.GetCPDFViewer().GetDocument(),
+                                                               baseAnnot.GetAnnotData().PageIndex,
+                                                               polylineAnnot);
+                        (tempAnnotationPanel as CPDFShapeUI).SetPresentAnnotAttrib(annotParam, polylineAnnot, pdfViewerControl);
+                    }
+                    break;
+
                 case C_ANNOTATION_TYPE.C_ANNOTATION_INK:
                     {
 
@@ -1183,6 +1256,10 @@ namespace ComPDFKit.Controls.PDFControl
                     tempAnnotationPanel = null;
                     break;
                 default:
+                    // No property panel for this type, e.g. a file attachment. Left as it was,
+                    // the previous annotation's panel stays up still bound to that annotation,
+                    // so editing it would change an annotation that is no longer selected.
+                    tempAnnotationPanel = null;
                     break;
             }
         }
@@ -1200,6 +1277,10 @@ namespace ComPDFKit.Controls.PDFControl
         {
             if (annotationPanel != null)
             {
+                // 创建模式的面板是缓存复用的：每次显示前清掉批注框，否则上一条注释的批注
+                // 会留在里面，看上去像新注释自带了内容。
+                (annotationPanel as IAnnotNotePanel)?.ClearNoteText();
+
                 if (annotationPanel is CPDFFreehandUI)
                 {
                     if (pdfViewerControl.PDFToolManager.GetToolType() == ToolType.Customize)

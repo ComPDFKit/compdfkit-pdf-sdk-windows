@@ -346,7 +346,7 @@ namespace ComPDFKit.Controls.Printer
 
                     if (bitmap == null)
                     {
-                        page.RenderPageBitmap(0, 0, pageSize.Width, pageSize.Height, 0xFFFFFFFF, bmpData, printSettingsInfo.IsPrintAnnot ? 1 : 0, printSettingsInfo.IsPrintForm);
+                        ComPDFKit.Controls.Helper.PageRenderHelper.RenderPageBitmap(page, 0, 0, pageSize.Width, pageSize.Height, 0xFFFFFFFF, bmpData, printSettingsInfo.IsPrintAnnot ? 1 : 0, printSettingsInfo.IsPrintForm);
                         bitmap = BuildBmp((int)pageSize.Width, (int)pageSize.Height, bmpData);
                     }
 
@@ -591,11 +591,11 @@ namespace ComPDFKit.Controls.Printer
             }
             if(scaleX==scaleY)
             {
-                page.RenderPageBitmapWithMatrix(scaleX, rangeRect, bgColor, bmpData, flag, false);
+                ComPDFKit.Controls.Helper.PageRenderHelper.RenderPageBitmapWithMatrix(page, scaleX, rangeRect, bgColor, bmpData, flag, false);
             }
             else
             {
-                page.RenderPageBitmap((int)rangeRect.left, (int)rangeRect.top, (int)rangeRect.width(), (int)rangeRect.height(), bgColor, bmpData, flag, false);
+                ComPDFKit.Controls.Helper.PageRenderHelper.RenderPageBitmap(page, (int)rangeRect.left, (int)rangeRect.top, (int)rangeRect.width(), (int)rangeRect.height(), bgColor, bmpData, flag, false);
             }
 
             if (form == false)

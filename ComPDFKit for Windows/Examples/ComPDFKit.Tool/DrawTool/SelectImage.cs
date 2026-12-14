@@ -58,12 +58,50 @@ namespace ComPDFKit.Tool.DrawTool
 
         }
 
+        /// <summary>
+        /// Direct2D 的 Vis 模式会把一页拆成若干固定瓦片，同时在它们下面保留一块整可见区的
+        /// 占位项。选中效果若对每个 RenderData 都画一遍，半透明底就会反复叠加、看上去不透明。
+        /// 该页一旦有瓦片，占位项就不参与绘制。
+        /// </summary>
+        private static List<RenderData> FilterDirect2DVisTilePlaceholders(List<RenderData> renderDatas)
+        {
+            if (renderDatas == null || renderDatas.Count == 0)
+            {
+                return renderDatas;
+            }
+
+            HashSet<int> tiledPages = new HashSet<int>(
+                renderDatas.Where(data => data != null && data.IsDirect2DVisTile)
+                    .Select(data => data.PageIndex));
+            if (tiledPages.Count == 0)
+            {
+                return renderDatas;
+            }
+
+            return renderDatas.Where(data => data != null &&
+                (!tiledPages.Contains(data.PageIndex) || data.IsDirect2DVisTile)).ToList();
+        }
+
+        /// <summary>
+        /// 瓦片只画自己覆盖的那条，否则每个瓦片都会画出整页的选中框、再次形成叠加。
+        /// </summary>
+        private static Rect GetSelectionClipRect(RenderData renderData)
+        {
+            Rect clipRect = renderData.PageBound;
+            if (renderData.IsDirect2DVisTile)
+            {
+                clipRect.Intersect(renderData.PaintRect);
+            }
+
+            return clipRect;
+        }
+
         public void Draw(CPDFViewer cPDFViewer)
         {
             Dispatcher.Invoke(() =>
             {
                 drawDC = Open();
-                List<RenderData> renderDatas = cPDFViewer.CurrentRenderFrame.GetRenderDatas();
+                List<RenderData> renderDatas = FilterDirect2DVisTilePlaceholders(cPDFViewer.CurrentRenderFrame.GetRenderDatas());
                 foreach (RenderData item in renderDatas)
                 {
                     if (pageImageDict.ContainsKey(item.PageIndex))
@@ -132,7 +170,7 @@ namespace ComPDFKit.Tool.DrawTool
             RawPaintRect.Y += BorderRect.Y;
 
             RectangleGeometry clipGeometry = new RectangleGeometry();
-            clipGeometry.Rect = renderData.PageBound;
+            clipGeometry.Rect = GetSelectionClipRect(renderData);
             dc.PushClip(clipGeometry);
             if (isHover)
             {

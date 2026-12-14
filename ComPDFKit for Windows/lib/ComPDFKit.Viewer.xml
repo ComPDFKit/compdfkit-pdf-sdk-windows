@@ -19,6 +19,30 @@
             Draw circle annotation
             </summary>
         </member>
+        <member name="T:ComPDFKitViewer.Annot.FileAttachmentAnnot">
+            <summary>
+            File attachment annotation.
+            </summary>
+            <remarks>
+            Drawn from its appearance stream when it has one, like the sound annotation; view-mode page
+            bitmaps are rendered without annotations, so this class is what puts it on screen and in the
+            annotation list. Without an appearance stream the viewer draws the icon itself, matching what
+            UpdateAp would generate from /Name, /C and the opacity, so it stays visible and can be hit.
+            </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Annot.FileAttachmentAnnot.#ctor">
+            <summary>
+            Constructor
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Annot.FileAttachmentAnnot.Draw">
+            <summary>
+            Draw file attachment annotation
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Annot.FileAttachmentAnnot.DrawTo(System.Windows.Media.DrawingContext,System.Boolean)">
+            <inheritdoc />
+        </member>
         <member name="T:ComPDFKitViewer.Annot.FreeTextAnnot">
             <summary>
             Free text annotation
@@ -28,6 +52,9 @@
             <summary>
             Constructor
             </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Annot.FreeTextAnnot.CleanDraw">
+            <inheritdoc />
         </member>
         <member name="M:ComPDFKitViewer.Annot.FreeTextAnnot.Draw">
             <summary>
@@ -47,6 +74,12 @@
         <member name="M:ComPDFKitViewer.Annot.HighlightAnnot.Draw(System.Windows.Media.Imaging.WriteableBitmap)">
             <summary>
             Draw highlight annotation using pixel-level multiply blend when a background is available.
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.Annot.HighlightAnnot.BlendCacheKeyPrefix">
+            <summary>
+            Key prefix shared by every blend cache entry of this annotation.
+            Must stay in sync with the leading fields of BuildBlendCacheKey.
             </summary>
         </member>
         <member name="T:ComPDFKitViewer.Annot.InkAnnot">
@@ -360,6 +393,26 @@
             Custom color mode
             </summary>
         </member>
+        <member name="T:ComPDFKitViewer.PageRenderBackend">
+            <summary>
+            Page and annotation rendering backend.
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.PageRenderBackend.Wpf">
+            <summary>
+            Use the existing WPF rendering path.
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.PageRenderBackend.Direct2D">
+            <summary>
+            Prefer the Direct2D rendering path, with WPF fallback.
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.PageRenderBackend.Auto">
+            <summary>
+            Use Direct2D only when the runtime environment supports it.
+            </summary>
+        </member>
         <member name="T:ComPDFKitViewer.RefRect">
             <summary>
             Convert value type to object
@@ -574,6 +627,14 @@
             Identifies where the current RenderData pixels came from.
             </summary>
         </member>
+        <member name="F:ComPDFKitViewer.RenderPixelSource.Progressive">
+            <summary>
+            A partial result from a progressive render that is still advancing. The pixels are
+            sharp at the target resolution but incomplete, so they may be drawn and must never
+            enter the page cache or the GPU resident registry - a later frame would otherwise
+            reuse a half-drawn page as if it were finished.
+            </summary>
+        </member>
         <member name="T:ComPDFKitViewer.RenderData">
             <summary>
             Used for rendering data (one page PDF)
@@ -614,6 +675,31 @@
             Actual valid byte count in ImageData (may be less than ImageData.Length for pooled buffers).
             </summary>
         </member>
+        <member name="P:ComPDFKitViewer.RenderData.Direct2DCompositeLayers">
+            <summary>
+            Textures this item is drawn from when no single one covers its region, in paint order.
+            Null or empty for the ordinary single-texture case.
+            </summary>
+            <remarks>
+            A fourth form of "this item has pixels", after the pooled buffer, the cache lease and
+            the single resident texture. Every test for that condition has to know about it -
+            HasDirect2DDrawableContent, TryGetDrawImageLayout, HasPresentationPixels,
+            HasFrameRenderablePixels, HasNoPixels, HasAnyRenderablePixels - and so does every
+            release path, since these leases are not reachable through Direct2DResidentIdentity.
+            </remarks>
+        </member>
+        <member name="P:ComPDFKitViewer.RenderData.Direct2DCompositeCoverage">
+            <summary>
+            Share of the item's region the composite layers cover, 0..1, as measured when they
+            were collected. Meaningful only while Direct2DCompositeLayers is set.
+            </summary>
+            <remarks>
+            A composite is accepted with partial cover on purpose - a page opened at a high zoom
+            and zoomed straight out has tiles for its first screen only. The part they do not
+            reach has nothing drawn into it, so whoever decides whether the page still needs its
+            white background underneath has to know how much is missing.
+            </remarks>
+        </member>
         <member name="P:ComPDFKitViewer.RenderData.ImagePixelWidth">
             <summary>
             Actual pixel width of ImageData. May differ from the logical PaintRect pixel width
@@ -645,6 +731,20 @@
             Render path represented by ImageData. FullPage images can cover their page
             without the page white fallback; visible-block images still need it behind them.
             </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RenderData.IsPageContentSettled">
+            <summary>
+            True when the whole page this item belongs to is showing its own content rather than a
+            stand-in. Same value on every item of the page.
+            </summary>
+            <remarks>
+            Answers a question no single item can: a vis page is split into a presentation-only
+            full-page item plus the exact tiles, and the full-page one is a scaled placeholder that
+            by design never renders. GetRenderDatas hands out one item per page in edit mode, and
+            that one is the placeholder - so anything deciding "is this page ready" from the item
+            it was given would wait forever. The viewer aggregates across the page and writes the
+            answer here.
+            </remarks>
         </member>
         <member name="P:ComPDFKitViewer.RenderData.EditGeneration">
             <summary>
@@ -724,9 +824,20 @@
             Current whether to cache content editing objects
             </summary>
         </member>
+        <member name="P:ComPDFKitViewer.RenderFrame.RenderPoolOnly">
+            <summary>
+            Do not access the main document while a long-running SDK operation owns it.
+            </summary>
+        </member>
         <member name="P:ComPDFKitViewer.RenderFrame.IsScrollFrame">
             <summary>
             Current whether this frame was created during scroll debounce.
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RenderFrame.DeferProgressiveZoomPages">
+            <summary>
+            During Direct2D zoom debounce, pages already known to accumulate progressive snapshots
+            stay on their GPU placeholders while ordinary pages may continue rendering.
             </summary>
         </member>
         <member name="P:ComPDFKitViewer.RenderFrame.ZoomFactor">
@@ -772,8 +883,36 @@
         </member>
         <member name="P:ComPDFKitViewer.RenderFrame.IsShowAnnot">
             <summary>
-            Set whether show annot on content edit mode.
+            Whether annotations are shown. Only edit mode acts on it while rendering - it has the
+            SDK rasterize annotations into the page bitmap, so renderAnnot is renderForm and this
+            flag together. Viewer mode leaves them to AnnotLayer, which honours the toggle itself.
             </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.RenderFrame.IsBackgroundPresentationClone">
+            <summary>
+            True only for the private copy CreateBackgroundPresentationFrame makes for the
+            background layer, so that layer knows which frames it may release.
+            </summary>
+            <remarks>
+            That method returns the caller's own frame whenever no page is still being written
+            into, and a copy otherwise - so the background layer is handed the shared frame on
+            some calls and a private one on others. Releasing whatever it held last without
+            telling the two apart emptied the frame that was on screen: a page that had finished
+            rendering lost its pixels and its GPU identity mid-frame and drew blank until the
+            next publish.
+            </remarks>
+        </member>
+        <member name="P:ComPDFKitViewer.RenderFrame.SequenceNumber">
+            <summary>
+            Monotonic creation order, used to keep a stale frame from replacing a newer one.
+            </summary>
+            <remarks>
+            Frames reach the background layer from several places and along dispatched callbacks,
+            so arrival order is not creation order. Measured: a frame delivered with all its pixels
+            was overwritten 1ms later by one created 750ms earlier and holding none, which blanked
+            a page whose render and texture upload had both just succeeded. A clone carries its
+            source's number - it represents the same frame.
+            </remarks>
         </member>
         <member name="M:ComPDFKitViewer.RenderFrame.GetRenderDatas">
             <summary>
@@ -924,6 +1063,21 @@
         <member name="E:ComPDFKitViewer.CPDFViewer.DrawChanged">
             <summary>
             Draw completed event notification
+            </summary>
+        </member>
+        <member name="E:ComPDFKitViewer.CPDFViewer.ContentEditOverlayScrolled">
+            <summary>
+            Raised while a scroll in content edit mode is served by translating the customize
+            layers rather than redrawing. Those frames deliberately skip DrawChanged, so a host
+            that positions UI of its own against the edit boxes gets no other notification and
+            its panels stand still until the scroll ends.
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.ContentEditOverlayScrollOffset">
+            <summary>
+            How far the customize layers are currently translated from the positions their
+            content was last laid out at. Zero unless a scroll is being translated. A host
+            reading an edit box's screen rectangle has to add this to get where it is drawn.
             </summary>
         </member>
         <member name="P:ComPDFKitViewer.CPDFViewer.CurrentRenderFrame">
@@ -1176,6 +1330,18 @@
             Write a flattened copy of the current document without changing the saved baseline.
             </summary>
         </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.RotatePages(System.Int32[],System.Int32)">
+            <summary>
+            Rotates several pages at once.
+            </summary>
+            <remarks>
+            Calling RotatePage per page runs the whole sequence each time - cancel the render,
+            sync the render pool copies, drop every cache, rebuild the virtual nodes and refresh
+            the frame. Selecting a few thousand pages in page edit therefore means a few thousand
+            full refreshes, and the UI stops responding for a long while. Folding the rotations
+            into a single ExecutePageEditOperation does that work once.
+            </remarks>
+        </member>
         <member name="M:ComPDFKitViewer.CPDFViewer.UpdateVirtualNodes">
             <summary>
             Reload the current data (not only the part used for rendering, call this method when the data layer page information is modified, such as page rotation, deletion)
@@ -1227,6 +1393,24 @@
             <summary>
             Get the drawing mode of the PDF
             </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.GetIsShowAnnot">
+            <summary>
+            Whether annotations are currently shown. Callers that render page bitmaps themselves
+            need it: in content edit mode the SDK bakes annotations into the picture, so a local
+            redraw that always asks for them puts hidden annotations back on screen.
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.DrawAnnotsFromAppearance">
+            <summary>
+            Whether annotations are drawn from their appearance stream (/AP) instead of by the
+            viewer's own per-type drawing. Off by default.
+            </summary>
+            <remarks>
+            Annotations without an appearance stream keep their own drawing. Form fields, polylines
+            and polygons already draw from their appearance and keep their existing rendering paths.
+            Highlights and redactions keep their own drawing for text blending and hover overlays.
+            </remarks>
         </member>
         <member name="M:ComPDFKitViewer.CPDFViewer.SetRenderSpaces(System.Windows.Point)">
             <summary>
@@ -1306,10 +1490,81 @@
             Dot color. Pass null to clear the dotted pattern.
             </param>
         </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.SetRenderBackgroundDotPattern(System.Nullable{System.Windows.Media.Color},System.Double)">
+            <summary>
+            Set or clear the dotted background pattern of PDFViewer.
+            </summary>
+            <param name="dotColor">Dot color. Pass null to clear the dotted pattern.</param>
+            <param name="cornerRadius">Corner radius of the viewer background content.</param>
+        </member>
         <member name="M:ComPDFKitViewer.CPDFViewer.Dispose">
             <summary>
             Dispose, release resources
             </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.PrewarmPipeline">
+             <summary>
+             Creates this viewer's Direct2D device stack now instead of on the first frame.
+             </summary>
+             <remarks>
+             The device stack needs no window and no visual tree - the native bridge creates its
+             D3D9Ex device against <c>GetDesktopWindow()</c> - but it is otherwise built lazily on
+             the first draw, so a host that wants it earlier has to force a frame. Calling this
+             during idle startup moves that cost off the first frame.
+            
+             What this is worth, measured: the device stack costs ~110-140 ms on a cold process and
+             ~65-80 ms afterwards, and the first Direct2D frame then draws in ~30 ms against ~1-3 ms
+             for later ones. It does not warm anything else. Page parsing, the render pool and the
+             page caches dominate the time to first page and are untouched by this call, so do not
+             expect it to replace a host-side warm viewer.
+            
+             The shared surface is allocated too when the viewer already has a laid-out size,
+             otherwise the first frame allocates it - no size is asked of the caller because the
+             surface is only reused when the pixel size matches exactly, so a guess made before
+             layout would just be thrown away, and it is worth 0.2-0.8 ms against the 70-150 ms the
+             device itself costs.
+            
+             Must be called on the viewer's UI thread; it returns false from any other thread
+             rather than blocking on a dispatcher hop. To warm up from a background thread use
+             <see cref="M:ComPDFKitViewer.CPDFViewer.PrewarmRenderPipeline"/>. Safe to call repeatedly and before a document is
+             set; returns false when the WPF backend is selected, on Windows 7 and below, or when
+             the device could not be created - in all of those cases rendering still works.
+             </remarks>
+             <returns>True when the Direct2D device stack is ready for use.</returns>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.PrewarmRenderPipeline">
+             <summary>
+             Pays the per-process part of the Direct2D startup cost without creating a viewer.
+             </summary>
+             <remarks>
+             Loads the native bridge and lets the driver initialise the graphics stack for this
+             process, then releases the device again. Only the process-wide runtime and driver
+             state stays behind (~30 MB private bytes measured), and the process pays that anyway
+             on its first device. Use it when no viewer exists yet; once one does,
+             <see cref="M:ComPDFKitViewer.CPDFViewer.PrewarmPipeline"/> is the better call because it warms the very device that
+             viewer will draw with.
+            
+             Worth ~40-70 ms measured on a cold process. Can be called from any thread.
+             </remarks>
+             <returns>True when the graphics stack could be initialised.</returns>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.SuspendDirect2DPresentation">
+            <summary>
+            Stop Direct2D presentation before the desktop composition target becomes unavailable.
+            </summary>
+            <remarks>
+            Hosts should call this for session lock and system suspend notifications. The WPF
+            backend is not changed. Calling the method repeatedly is safe.
+            </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.ResumeDirect2DPresentation">
+            <summary>
+            Resume Direct2D presentation after the desktop composition target is available again.
+            </summary>
+            <remarks>
+            The host should allow the WPF window target to settle before calling this method. A
+            fresh Direct2D host and its textures are created by the next render frame.
+            </remarks>
         </member>
         <member name="M:ComPDFKitViewer.CPDFViewer.UpdateRenderFrame">
             <summary>
@@ -1483,6 +1738,30 @@
             Whether to save the current in-memory document state to the temporary sync copy before rebuilding instances.
             </param>
         </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.KeepRenderPoolReady">
+            <summary>
+            Rebuilds a pool that was released, but leaves a pool that was never started to the
+            first frame.
+            </summary>
+            <remarks>
+            For callers that only restore the pool after it was released - every frame request,
+            a save, a sync of the instances - as opposed to callers that need it now, such as edit
+            preparation, which use EnsureRenderPoolReady. Starting the pool from here would undo
+            the deferral on the first UpdateRenderFrame after InitDoc, and would build one for a
+            viewer that never renders as soon as its document is saved.
+            </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.StartPendingRenderPoolPreparation">
+            <summary>
+            Starts the temporary copy and the render pool that InitDoc left for later.
+            </summary>
+            <remarks>
+            Runs once per document: on its first frame, or earlier when something calls
+            EnsureRenderPoolReady. While EnableRenderPool is off it stays pending, so a host that
+            turns the pool back on later still gets it built from the copy. The pool itself is
+            initialized when the copy is ready, as it was when InitDoc did this.
+            </remarks>
+        </member>
         <member name="P:ComPDFKitViewer.CPDFViewer.EnableLog">
             <summary>
             Global switch for render_stats.log file output.
@@ -1529,6 +1808,11 @@
             so we avoid a redundant RenderPageBitmapWithMatrix call.
             </summary>
         </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.TryPatchEditPageCache(System.Int32,System.Windows.Rect,System.Byte[],System.Int32,System.Int32)">
+            <summary>
+            Patches a pre-rendered edit region and reports whether the active Direct2D texture was updated.
+            </summary>
+        </member>
         <member name="M:ComPDFKitViewer.CPDFViewer.PatchEditPageCache(System.Int32,System.Windows.Rect)">
             <summary>
             Patch the full-page render cache with locally rendered edit pixels.
@@ -1538,6 +1822,13 @@
             </summary>
             <param name="pageIndex">Zero-based page index.</param>
             <param name="pdfRect">Edited area in PDF coordinate space.</param>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.TryPatchEditPageCache(System.Int32,System.Windows.Rect)">
+            <summary>
+            Patches the current page cache and reports whether an existing visible/cache image was
+            updated. Callers can avoid submitting a full render frame when the GPU or visible cache
+            already accepted the patch.
+            </summary>
         </member>
         <member name="M:ComPDFKitViewer.CPDFViewer.ClearRenderCache">
             <summary>
@@ -1566,16 +1857,162 @@
             Shouldn't Magnificat PDF
             </summary>
         </member>
-        <member name="E:ComPDFKitViewer.CPDFViewer.OnRenderFinish">
+        <member name="P:ComPDFKitViewer.CPDFViewer.RenderedFrameCount">
              <summary>
-            
+             How many render frames this viewer has put on screen, counted from the first one.
              </summary>
+             <remarks>
+             Monotonic and never reset, so it answers "has anything been drawn yet" at any time,
+             including for a host that starts asking after the fact. <see cref="P:ComPDFKitViewer.CPDFViewer.IsRendering"/> cannot
+             answer that: false there means "no render in flight", which is equally true before the
+             first frame and after the last one, and it is driven by a depth counter that an
+             unbalanced begin would leave stuck at true.
+            
+             Incremented on the UI thread together with <see cref="E:ComPDFKitViewer.CPDFViewer.OnRenderFinish"/>, for the same
+             frames: those applied to the view with pixels for every painted page.
+             </remarks>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.HasRenderedFirstFrame">
+            <summary>
+            Whether this viewer has put at least one frame on screen.
+            </summary>
+            <remarks>
+            Poll this instead of waiting for <see cref="E:ComPDFKitViewer.CPDFViewer.OnRenderFinish"/> when the subscription may
+            come after the first frame has already been drawn.
+            </remarks>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.CurrentDocumentRenderedFrameCount">
+             <summary>
+             How many render frames of the current document this viewer has put on screen.
+             </summary>
+             <remarks>
+             Counts the same frames as <see cref="P:ComPDFKitViewer.CPDFViewer.RenderedFrameCount"/> - applied to the view with
+             pixels for every painted page - but only those rendered for the document passed to the
+             latest <see cref="M:ComPDFKitViewer.CPDFViewer.InitDoc(ComPDFKit.PDFDocument.CPDFDocument)"/>. <see cref="M:ComPDFKitViewer.CPDFViewer.InitDoc(ComPDFKit.PDFDocument.CPDFDocument)"/> and <see cref="M:ComPDFKitViewer.CPDFViewer.CloseDocument"/>
+             reset it to 0, and a frame of the previous document that lands after the switch is not
+             counted. <see cref="P:ComPDFKitViewer.CPDFViewer.RenderedFrameCount"/> is per viewer and never reset, so it cannot
+             tell whether a viewer that is reused for a second document has drawn that one yet.
+            
+             A viewer that produces no frame - zero size, or rendering suspended by the host - does
+             not count one, so a host waiting on this should still bound the wait.
+             </remarks>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.HasRenderedCurrentDocumentFirstFrame">
+            <summary>
+            Whether the first frame of the current document has been put on screen.
+            </summary>
+            <remarks>
+            Poll this when the subscription to <see cref="E:ComPDFKitViewer.CPDFViewer.OnCurrentDocumentFirstFrameRendered"/>
+            may come after the first frame. See <see cref="P:ComPDFKitViewer.CPDFViewer.CurrentDocumentRenderedFrameCount"/>.
+            </remarks>
+        </member>
+        <member name="E:ComPDFKitViewer.CPDFViewer.OnCurrentDocumentFirstFrameRendered">
+            <summary>
+            Raised once per document, on the UI thread, after its first frame has been applied.
+            </summary>
+            <remarks>
+            Raised for the frame that takes <see cref="P:ComPDFKitViewer.CPDFViewer.CurrentDocumentRenderedFrameCount"/> from 0
+            to 1, and not raised if another document has been opened, or the document closed,
+            before the dispatcher runs it. Unlike <see cref="E:ComPDFKitViewer.CPDFViewer.OnRenderFinish"/> it fires once, so a
+            host can hang "after the first page is visible" work on it directly.
+            </remarks>
+        </member>
+        <member name="E:ComPDFKitViewer.CPDFViewer.OnRenderFinish">
+            <summary>
+            Raised on the UI thread after a render frame has been applied to the view.
+            </summary>
+            <remarks>
+            One event per applied frame, whichever document instance produced it. It used to be
+            chained onto the render thread's main-document counter, which only counts renders of
+            the primary <see cref="T:ComPDFKit.PDFDocument.CPDFDocument"/>; frames served by the render pool - the common
+            case - never touched that counter, so the event never fired for them. The counter still
+            drives <see cref="P:ComPDFKitViewer.CPDFViewer.IsRendering"/>, which is a different question: "is the main document
+            busy", not "did a frame land".
+            </remarks>
         </member>
         <member name="P:ComPDFKitViewer.CPDFViewer.ZoomDebounceMs">
             <summary>
             Milliseconds of inactivity after the last SetZoom call before the exact render fires.
             Default 150 ms.  Set to 0 to disable debounce.
             </summary>
+        </member>
+        <member name="E:ComPDFKitViewer.CPDFViewer.AIPageStateChanged">
+            <summary>
+            Raised when a page's AI state changes: queued, analysing, prepared or given up. The
+            viewer draws nothing for these states; a host shows them itself, reading
+            <see cref="M:ComPDFKitViewer.CPDFViewer.GetPageAIState(System.Int32)"/> for the pages it displays.
+            </summary>
+        </member>
+        <member name="E:ComPDFKitViewer.CPDFViewer.AIPageAnalysisFailed">
+            <summary>
+            Raised once per page and content edit session when AI preparation finished without an
+            AI result. The page is still editable, with plain block analysis. The viewer shows no
+            message; telling the user is up to the host.
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.AIOutOfProcess">
+            <summary>
+            Whether AI layout and table analysis runs in a separate worker process (true) or in
+            this process (false, the SDK default).
+            </summary>
+            <remarks>
+            <para>The setting is process-wide: it is <see cref="P:ComPDFKit.Worker.CPDFWorkerOptions.AIOutOfProcess"/>,
+            so it applies to every viewer and document, and only while
+            <see cref="P:ComPDFKit.Worker.CPDFWorkerOptions.Enabled"/> is true. Other worker options are kept.</para>
+            <para>It can change at any time. Switching on starts the AI worker in the background;
+            switching off loads DocumentAI into this process in the background. A page being
+            analysed when it changes finishes under the new mode, and pages already prepared keep
+            their result.</para>
+            <para>Out-of-process analysis needs a document opened from a file; others are analysed
+            without AI while it is on.</para>
+            </remarks>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.DeferAiEditPreparationUntilScrollStable">
+            <summary>
+            Gets or sets whether AI layout / table recognition waits for scrolling to stop before
+            preparing edit pages. Off by default, which keeps the original behavior.
+            </summary>
+            <remarks>
+            When on, pages a scroll only passes over are not recognized: a page is prepared with the
+            AI types only once the view has gone AIEditPreparationIdleMs without scrolling, and then
+            the visible pages are. Plain text/image/path edit preparation is not affected either way.
+            </remarks>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.AIEditPreparationIdleMs">
+            <summary>
+            How long the view must go without scrolling before AI layout analysis or table
+            recognition may start on a page, in milliseconds. Applies while
+            DeferAiEditPreparationUntilScrollStable is on.
+            </summary>
+            <remarks>
+            Kept apart from MainDocumentScrollStableMs on purpose. That one only has to outlast
+            the gap between two frames of one scroll gesture, while a slow scroll - a wheel notch
+            every half second, a thumb dragged a little at a time - pauses for longer than it
+            between moves, and AI work started in such a pause holds the document for seconds on
+            a page the user is still moving past. Values at or below MainDocumentScrollStableMs
+            behave as if it were MainDocumentScrollStableMs.
+            </remarks>
+        </member>
+        <member name="T:ComPDFKitViewer.CPDFViewer.EditPageCommitOperation">
+            <summary>
+            One background <c>EndAllEditPages</c> call. <see cref="F:ComPDFKitViewer.CPDFViewer.EditPageCommitOperation.Finished"/> is set in the
+            worker's finally block, before the completion is dispatched to the UI thread, so a
+            waiting UI thread can run the completion itself instead of deadlocking on a callback
+            only it could execute.
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.IsMainDocumentBusy">
+            <summary>
+            True while <c>EndAllEditPages</c> runs on a background thread. The main document's
+            native lock is held for its whole duration, so every UI-thread SDK entry point must
+            check this and defer instead of blocking. Deliberately separate from
+            <c>IsRendering</c>: the tool layer reads that one as a busy signal and drops
+            DrawChanged, which would strand the edit boxes.
+            </summary>
+            <remarks>
+            A plain volatile read rather than the commit lock: this is polled from every frame
+            and from each annotation drawing entry point, and it only ever flips once per commit.
+            </remarks>
         </member>
         <member name="P:ComPDFKitViewer.CPDFViewer.BlendDurationMs">
             <summary>
@@ -1590,10 +2027,172 @@
             Default 3. Set to 1 to disable strip splitting.
             </summary>
         </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.PageRenderBackend">
+            <summary>
+            Rendering backend used for page images and annotations.
+            Default is Auto: Direct2D when the environment supports it, otherwise WPF.
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.UseDirect2DRendering">
+            <summary>
+            Convenience switch for the Direct2D rendering backend.
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.IsDirect2DPresentationActive">
+             <summary>
+             Whether the page on screen is currently being composited by Direct2D.
+             </summary>
+             <remarks>
+             Not the same question as <see cref="P:ComPDFKitViewer.CPDFViewer.UseDirect2DRendering"/>, which only reports that
+             the backend was set to Direct2D explicitly. The default is Auto, so that property
+             reads false on a viewer that is in fact running on Direct2D - code asking "will the
+             WPF visual I just rebuilt reach the screen?" got the wrong answer from it.
+            
+             Read-only on purpose: unlike ShouldUseDirect2DFrame it never initializes the feature
+             switch or creates the render host, so it is safe to call from anywhere. It answers
+             false until the first Direct2D frame has set the host up, which suits its callers -
+             they run on user interaction, long after the page was first drawn.
+             </remarks>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.EnableIdleGarbageCollection">
+            <summary>
+            Whether an idle viewer under memory pressure may request a garbage collection.
+            </summary>
+            <remarks>
+            When the Direct2D backend has been idle for 2 s and the process holds at least 128 MB
+            of managed memory, or 768 MB private with at least 32 MB managed, a background gen2
+            collection is requested, at most once every 15 s for the whole process. The request
+            does not block the calling thread for the collection itself. Hosts that manage
+            collections themselves can turn this off; trimming idle Direct2D memory is not
+            affected.
+            </remarks>
+        </member>
         <member name="M:ComPDFKitViewer.CPDFViewer.#ctor">
             <summary>
             Constructor
             </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.GetScrollIdleDelayMs(System.Int32,System.Int64)">
+            <summary>
+            Milliseconds left until the view has gone idleMs without scrolling; 0 once it has, or
+            when it has never been scrolled.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.GetAiEditPreparationIdleDelayMs">
+            <summary>
+            Milliseconds left before AI preparation may start; 0 when the view has been still long
+            enough, or has never been scrolled.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.RaiseRenderFinish(ComPDFKitViewer.RenderFrame)">
+             <summary>
+             Posts <see cref="E:ComPDFKitViewer.CPDFViewer.OnRenderFinish"/> for a frame that ProcessRender has just applied.
+             </summary>
+             <remarks>
+             Only once the frame has pixels for every painted page. ProcessRender also sees frames
+             that are not finished: the render thread notifies per strip, so a frame can be applied
+             with part of its pages and applied again when the rest arrive, and a frame whose pages
+             were all abandoned is still notified once so the UI can release it. Raising on those
+             would tell a host "rendered" ~100 ms before anything is on screen - measured on a cold
+             open, two empty notifications precede the real one.
+            
+             Posted rather than raised inline so handlers run after this frame's layout and draw
+             have been queued, and so a handler that calls back into the viewer is not re-entrant
+             with ProcessRender. Background priority while scroll debouncing keeps it out of the
+             way of the next scroll frame, as before.
+             </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.ReconcileMainDocumentRenderDepth">
+             <summary>
+             Clears the main-document render depth once a frame is on screen and the render thread
+             reports nothing in flight.
+             </summary>
+             <remarks>
+             The depth is incremented and decremented by several paths - the render thread's own
+             begin/end edges, the edit-page preparation reservation, PatchEditPageCache - and every
+             one of them has to be balanced for it to return to zero. A single missed decrement makes
+             <see cref="P:ComPDFKitViewer.CPDFViewer.IsRendering"/> stick at true for the rest of the session, and hosts use it to
+             decide when rendering has settled.
+            
+             Rather than trusting every path to be balanced, this takes a frame having been applied
+             while RenderThread has no active or pending work as proof that RenderThread's share of
+             the depth is gone, and clears whatever exceeds the holds taken outside RenderThread.
+             OnRenderFinish itself no longer depends on the depth, so this only repairs IsRendering
+             and the bookkeeping that hangs off it.
+            
+             Those outside holds are legitimate and can last for seconds - the edit page
+             preparation keeps one for its whole background BeginEdit, which runs the AI table model
+             at 0.4-2s a page. The tool layer and IsUiSdkWorkDeferred read the resulting IsRendering
+             to keep the UI thread out of the main document while it runs. Clearing it to zero let
+             the UI back in mid-preparation, where reading annotations blocked on the document lock
+             until the model finished: scrolling a table document stalled for up to 1.5s.
+             </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.BeginExternalMainDocumentRendering">
+            <summary>
+            Begins a main-document render hold that RenderThread does not track.
+            </summary>
+            <remarks>
+            The hold is counted before it reaches the depth and released after it leaves it, so
+            ReconcileMainDocumentRenderDepth, which reads the depth first, never sees it in the depth
+            without also seeing it here.
+            </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.ReleaseDirect2DResources">
+             <summary>
+             Releases every Direct2D resource held by this viewer.
+             </summary>
+             <remarks>
+             Callable from any thread. <see cref="M:ComPDFKitViewer.CPDFViewer.CloseDocument"/> and <see cref="M:ComPDFKitViewer.CPDFViewer.Dispose"/> are
+             public API, and hosts do run them on a worker thread to keep RenderThread.Wait() off
+             the UI thread - LynxPDF wraps CloseDocument in a Task for exactly that reason. Two
+             things here have thread affinity and would throw there: DispatcherTimer.Stop() and the
+             host's D3DImage. They are posted to the dispatcher; the native texture and registry
+             cleanup has no affinity and stays on the calling thread.
+            
+             The post is asynchronous on purpose. A blocking Invoke would deadlock any host whose
+             UI thread is waiting on a lock this thread holds, and nothing here needs to observe
+             the disposal - the field is cleared first, so a later frame builds a fresh host
+             instead of finding a half-released one.
+             </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.ScheduleFrontBufferRebuild(ComPDFKitViewer.Helper.D2D.D2DRenderHost)">
+            <summary>
+            Drop the current Direct2D host after its front buffer is lost, so the next frame can
+            build a fresh one.
+            </summary>
+            <remarks>
+            Recovery used to hang entirely off the "front buffer became available" event. That
+            event is not guaranteed to arrive: after the machine wakes, the adapter can drop the
+            surface seconds after an otherwise successful resume, and WPF then never raises the
+            restore event. The reset flag stayed set, the render gate rejected the dead host on
+            every frame, and nothing rebuilt it - presentation fell back to WPF for the rest of the
+            session. Rebuilding from the loss side takes the same path a resume does, which the
+            logs show works.
+            </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.AppendRenderLogText(System.String,System.String)">
+            <summary>
+            Queues diagnostics text for the background log writer.
+            Callers frequently hold render locks (PageRenderCache._lock, the pixel pool lock), so this
+            must never touch the file system inline: a single append used to open, write and close a
+            FileStream per line, which turned every traced eviction into a multi-millisecond stall for
+            every other thread waiting on the same render lock.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.ProcessProgressivePreview(ComPDFKitViewer.RenderFrame)">
+            <summary>
+            Draws a frame whose pages are not all finished yet, so a slow page shows the part of
+            itself that is already rasterized instead of leaving the previous zoom level frozen
+            on screen.
+            </summary>
+            <remarks>
+            Deliberately much shorter than <see cref="M:ComPDFKitViewer.CPDFViewer.ProcessRender(ComPDFKitViewer.RenderFrame)"/>. The render thread still
+            owns this frame's buffers and keeps writing into them, so the steps that take
+            ownership are all skipped: no buffer return, no cache pre-fill (it would swap the
+            buffer being written), no zoom completion, no blend bookkeeping. The final publish
+            runs the full path once the page is done.
+            </remarks>
         </member>
         <member name="M:ComPDFKitViewer.CPDFViewer.OnRender(System.Windows.Media.DrawingContext)">
             <inheritdoc/>
@@ -1603,12 +2202,298 @@
             Updated when control size changes
             </summary>
         </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.ApplyDiscreteTailPadding">
+            <summary>
+            In the discrete (non-continuous) page modes the scrollable extent is stretched so that
+            the last node can be brought to the top of the viewport like every other page.
+            The padding must never be negative: when the last page is taller than the viewport
+            (zoomed in), subtracting its height would shrink the extent below the real content and
+            the bottom of that page could not be reached at all. For a single page document that
+            collapses the whole scroll range to the render spacing, so zooming in leaves the
+            scrollbar dead and the page cannot be panned vertically.
+            </summary>
+        </member>
         <member name="M:ComPDFKitViewer.CPDFViewer.CalcZoomForFitMode(ComPDFKitViewer.FitMode)">
             <summary>
             Calculates the zoom factor to use for the PDF view according to the specified fit mode.
             </summary>
             <param name="mode">Fit mode (e.g. FitWidth, FitHeight, FitOriginal, FitZoom).</param>
             <returns>The calculated zoom factor.</returns>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.HasAllRenderPixels(ComPDFKitViewer.RenderFrame)">
+            <summary>
+            True when every item that occupies screen space has something to draw.
+            </summary>
+            <remarks>
+            Items with an empty PaintRect are skipped because they cover nothing, but a frame whose
+            items are ALL like that has nothing to show and must not report itself complete. It
+            used to: the loop skipped everything and fell through to `return true`, so the callers
+            that defer an incomplete frame let it through and it reached the layer blank. The
+            telltale was HasAnyRenderPixels=False alongside HasAllRenderPixels=True, which is
+            otherwise impossible.
+            </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.HasAnyDrawableItem(ComPDFKitViewer.RenderFrame)">
+            <summary>
+            True when at least one item of the frame has something to draw, counting GPU textures
+            and composite layers.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.HasStableEditPixelsForUi(ComPDFKitViewer.RenderFrame)">
+            <summary>
+            True when every page of the frame is showing its own content.
+            </summary>
+            <remarks>
+            Reads the per-page answer the render thread aggregated (RenderData.IsPageContentSettled)
+            instead of judging each item on its own. A vis page carries a presentation-only
+            full-page placeholder alongside its exact tiles; that placeholder is a scaled image by
+            design and never renders, so testing items individually declared such a page unsettled
+            forever and content edit was impossible on it.
+            </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.HasAnyStableEditPage(ComPDFKitViewer.RenderFrame)">
+            <summary>
+            True when at least one page of the frame is showing its own content.
+            </summary>
+            <remarks>
+            Used where the notification only has to reach the tool: it rebuilds per page and skips
+            the unsettled ones itself, so holding the whole frame back because a neighbour is still
+            on a placeholder only delays the page that just finished.
+            </remarks>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.IsPreparingEditPage">
+            <summary>
+            Gets whether a content-edit page is queued or being prepared.
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.IsMainDocumentLockedByBackgroundWork">
+            <summary>
+            True while any background thread is inside a long SDK call on the main document, so
+            a UI-thread call would block on the native per-document lock.
+            </summary>
+            <remarks>
+            Both directions of the content-edit switch do this: BeginEdit parses the page on the
+            way in, EndAllEditPages rewrites the content streams on the way out. Only a running
+            preparation counts - a queued one has not taken the lock yet.
+            </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.HoldsMainDocument(ComPDFKitViewer.CPDFViewer.EditPagePreparationOperation)">
+            <summary>
+            Whether a preparation holds the main document lock now. An out-of-process AI one holds
+            it in its first and third steps and not while it waits for the AI worker.
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.IsDocumentHeldByEditPreparation">
+            <summary>
+            Whether edit preparation keeps the UI off the main document: a running one that holds
+            its lock, or a queued one that will (out-of-process AI preparations mostly do not).
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.IsDocumentHeldByEditPreparationCore(ComPDFKitViewer.CPDFViewer.EditPagePreparationOperation@)">
+            <param name="operation">The running preparation, read under the same lock.</param>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.RenderPoolOnlyForEditPreparation">
+            <summary>
+            Whether frames should render from the render pool only. An out-of-process AI
+            preparation does not set up a pool; without one, rendering from the main document
+            waits for its locked step instead of leaving the page blank.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.RetargetQueuedEditPagePreparation(System.Int32)">
+            <summary>
+            A queued page that has scrolled out of view gives way to a visible one still unprepared.
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.IsAIContentEditing">
+            <summary>
+            Whether the AI editing rule applies: content edit mode with an AI type selected. Outside
+            it - annotation, form or page editing, or plain content editing - no page waits for AI.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.PreparesOutOfProcess(System.Int32)">
+            <summary>Whether this page would be prepared through the AI worker.</summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.IsPageAIProcessed(System.Int32)">
+            <summary>
+            Whether the page has been through AI preparation. Always true outside AI content
+            editing. A page whose AI analysis failed is processed too: it was prepared with plain
+            block analysis and can be edited.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.CanEditPage(System.Int32)">
+            <summary>
+            Whether the page may be modified now. In AI content editing only pages that are
+            through AI preparation; otherwise every page.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.GetPageAIState(System.Int32)">
+            <summary>
+            The AI preparation state of a page, for a host that shows it. UI thread only.
+            </summary>
+            <remarks>
+            <see cref="F:ComPDFKitViewer.CPDFAIPageState.Ready"/> outside AI content editing (content edit mode with
+            an AI type selected) and for every prepared page, with or without an AI result; only
+            a ready page can be edited there. An index outside the document reads as
+            <see cref="F:ComPDFKitViewer.CPDFAIPageState.Pending"/>.
+            </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.HasEditPreparationFailed(System.Int32)">
+            <summary>
+            Whether preparing this page failed so often that it is left alone for the rest of the
+            content edit session. Callers walking pages (find and replace) should skip it.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.NeedsEditPreparation(System.Int32)">
+            <summary>Whether a page still has to be prepared: neither prepared nor given up.</summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.SyncAIWorkerHold">
+            <summary>
+            Takes or releases this viewer's hold on the AI worker to match its state: held while
+            a document opened from a file is in content edit mode with an AI type. Holds of all
+            viewers add up in the SDK, so the worker stays while any of them edits and idles out
+            only after the last one stops. A hold does nothing while AI runs in process, so the
+            mode is not part of the condition. Never taken again once the viewer is disposed.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.ReleaseDocumentAndAICopy(ComPDFKit.PDFDocument.CPDFDocument)">
+            <summary>
+            Releases a document this viewer owned, and has the AI worker close its copy of the file
+            (CPDFWorker.ReleaseAIDocument) so the file is not left in use after the document closed.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.HasPreparedEditPage(System.Int32)">
+            <summary>
+            Whether this page is already parsed under the edit type currently configured.
+            </summary>
+            <remarks>
+            The type is part of the question, not just the presence of an edit page. Switching the
+            content edit type - the AI layout and table checkboxes do exactly that - leaves every
+            remembered page parsed under the previous one, and answering "prepared" for those made
+            the callers skip the very re-parse the switch asked for.
+            </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.EditPreparationTypeFor(System.Int32)">
+            <summary>
+            The edit type a page is prepared under: the configured one, or that without the AI
+            types once the model has failed on it twice.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.IsAiEditPreparation(System.Int32)">
+            <summary>
+            Whether preparing this page would run AI layout analysis or table recognition.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.IsEditPageCurrent(System.Int32,ComPDFKit.PDFPage.CPDFEditPage)">
+            <summary>
+            Whether an edit page may be handed to the host for this page.
+            </summary>
+            <remarks>
+            Only one parsed under the type the page is prepared under now. After a type switch the
+            remembered pages are still the old parse until each is prepared again, and the host
+            builds its edit boxes from whatever the frame carries - so attaching them put the old
+            boxes straight back for the seconds AI recognition takes, on top of edit areas that
+            the re-parse is about to destroy. A page the preparation has given up on keeps the
+            parse it has, since no other is coming.
+            </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.DetachOutdatedEditPages(ComPDFKitViewer.RenderFrame)">
+            <summary>
+            Takes edit pages parsed under an earlier type off a frame that is already built.
+            </summary>
+            <remarks>
+            Leaving the field empty is what an unprepared page looks like, so the dirty and
+            generation checks fall back to the remembered page exactly as they do for one, and the
+            re-parse that follows starts the generation over from a new edit page anyway.
+            </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.HandleEditPagePreparationFailure(ComPDFKitViewer.CPDFViewer.EditPagePreparationOperation)">
+             <summary>
+             Decides what happens to a page whose preparation threw.
+             </summary>
+             <remarks>
+             A throw out of BeginEdit is the AI model failing - seen as SEHException when it cannot
+             allocate - and it is usually transient. The page was not remembered as prepared, but
+             nothing asked for another frame either, so it sat in view with no edit areas until the
+             user happened to scroll. Now: one more try with the same type, then a parse without the
+             AI types so the page at least gets its text, image and path areas, then leave it alone
+             rather than re-run a failing model on every frame.
+            
+             Runs on the UI thread, from the completion. Only for the current document in edit mode;
+             a preparation abandoned by a type switch or exit is not a failure of the page.
+             </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.ReportAIAnalysisFailure(System.Int32,ComPDFKit.PDFPage.CPDFEditPage)">
+            <summary>
+            Tells the host, once per page, that AI content editing goes on without an AI result there.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.QueueEditPageCommit(ComPDFKit.PDFDocument.CPDFDocument)">
+            <summary>
+            Moves <c>EndAllEditPages</c> off the UI thread. It costs seconds per edited page and
+            holds the main document's native lock for its whole duration, so the UI thread must
+            neither run it nor touch the document while it runs.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.ReplayPendingVirtualNodesUpdate">
+            <summary>
+            Runs the layout rebuild that was deferred while a background SDK call held the
+            document. Every completion path has to call this, or the view keeps the page sizes
+            it had before the deferral.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.WaitForPendingEditPageCommit">
+            <summary>
+            Blocks until a running background commit finishes and then runs its completion on
+            this thread. Callers that are about to write, close or re-enter editing must not
+            race the commit.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.GetAnnotFallbackSource">
+             <summary>
+             The annotation set a frame rebuilds from when it is not allowed to touch the SDK.
+             </summary>
+             <remarks>
+             Entering content edit nulls CurrentRenderFrame and clears the annotation cache, so the
+             first edit frame has neither a cache hit nor a previous frame to copy from and comes out
+             with no annotations. Every later deferred frame then copied that empty list, so the
+             annotations stayed missing until some frame happened to be allowed into the SDK -
+             measured at roughly a second on a slow document, during which scrolling left them
+             behind because there was nothing to recompute positions from.
+            
+             Only the geometry is reused: ProcessingAnnotData recomputes every PaintRect from
+             ClientRect for the frame being built, so an older set still lands in the right place.
+             </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.RecordKnownAnnotSnapshot(System.Collections.Generic.List{ComPDFKitViewer.AnnotData})">
+            <summary>
+            Keeps the last non-empty annotation set as the fallback of last resort.
+            </summary>
+            <remarks>
+            An empty result is not recorded: a frame can legitimately produce none because it is
+            deferred, and letting that overwrite the fallback would recreate the very gap this
+            exists to close. Deletions still take effect immediately - UpdateAnnotFrame overwrites
+            this unconditionally, empty included.
+            </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.RefreshKeptAnnotPositions(ComPDFKitViewer.Layer.AnnotLayer,ComPDFKitViewer.RenderFrame)">
+             <summary>
+             Moves the kept viewer-mode annotations onto the page positions of this frame.
+             </summary>
+             <remarks>
+             The content-edit switch keeps them because an edit frame that is still on a placeholder
+             shows a viewer-mode picture, which has no annotations baked in - AnnotLayer is what
+             supplies them. Skipping the layer update also froze their positions, so on a slow
+             document, where the placeholder stays up for seconds, scrolling moved the page picture
+             and left the annotations behind.
+            
+             Rebuilding with isCacheEditPage=false keeps exactly the set the switch wanted to hold -
+             the edit-mode form would drop everything but the widgets - and recomputes every
+             PaintRect from this frame's PageBound.
+            
+             An empty snapshot means this frame could not collect annotation data. Rebuilding from
+             it would clear the annotations instead of moving them, so the previous positions are
+             left in place.
+             </remarks>
         </member>
         <member name="M:ComPDFKitViewer.CPDFViewer.ArrangePage(System.Double,System.Double)">
             <summary>
@@ -1727,6 +2612,24 @@
             <summary>
             Draw the content (once).
             </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFViewer.EnableDirect2DFallbackPrompt">
+            <summary>
+            Shows a dialog the first time a Direct2D frame falls back to WPF. Diagnostic aid:
+            a fallback is otherwise only visible as a stutter and a log line found afterwards.
+            Debug builds only - the compiler drops the call from Release.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.CPDFViewer.PatchDirect2DEditRegion(System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.Byte[],System.Int32,System.Int32,System.Int32,System.Int32)">
+            <summary>
+            Writes a re-rendered edit region straight into the page's GPU textures.
+            </summary>
+            <remarks>
+            The CPU-side full-page cache patch cannot work on the Direct2D path: those pixels are
+            released right after upload, so the patch finds nothing and the page is marked dirty
+            instead - a whole-page re-render for a one-line edit. Returns the number of textures
+            patched, zero when the page has none at this size.
+            </remarks>
         </member>
         <member name="M:ComPDFKitViewer.CPDFViewer.StartDrawAnnot">
             <summary>
@@ -2094,6 +2997,486 @@
             end arrow's path figure
             </returns>
         </member>
+        <member name="M:ComPDFKitViewer.Helper.D2D.D2DAnnotPixelBuffer.ClearPool">
+            <summary>
+            Releases every pooled buffer. Called when the document closes, alongside the other caches.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.D2D.D2DNativeBridge.TryWarmupProcess(System.String@)">
+            <summary>
+            Pays the one-off process cost of the Direct2D stack: loading the native bridge and
+            letting the graphics driver initialise D3D11/D3D9Ex/D2D for this process.
+            </summary>
+            <remarks>
+            The context is created and released again, so no device instance stays resident. What
+            does stay is the process-wide part - the D3D/D2D runtime and driver images plus their
+            state, ~30 MB of private bytes measured - which the process pays anyway the moment any
+            viewer creates its first device. Measured on a cold process the first create costs
+            ~110-140 ms and every later one ~65-80 ms, so this takes roughly 40-70 ms off whichever
+            frame would otherwise have created the first context. It cannot make a context appear
+            for free: each D2DRenderHost still creates its own (~26 MB, ~70-90 ms).
+            </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.D2D.D2DNativeBridge.GetNativeSearchDirectory">
+            <summary>
+            Directory holding the x64 / x86 folders the native bridge ships in.
+            </summary>
+            <remarks>
+            Assembly.Location returns an empty string under PublishSingleFile - the assembly is
+            loaded from memory and has no path on disk. That silently resolved the bridge path to
+            null, so a published build reported "native bridge was not found" and spent its whole
+            session on the WPF backend, no matter what ReadyToRun was set to.
+            AppDomain.CurrentDomain.BaseDirectory keeps working there - on .NET Core and later it is
+            AppContext.BaseDirectory, the executable's own directory, which is exactly where the
+            architecture folders are laid out. AppContext itself needs .NET Framework 4.6 and this
+            assembly targets 4.5.
+            </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.D2D.D2DNativeBridge.GetLastGpuWaitMicroseconds(System.IntPtr)">
+            <summary>
+            Microseconds the UI thread spent blocked on the D3D11 frame completion query during the
+            last TryEndDraw. Diagnostics only: returns 0 when the native library is unavailable.
+            </summary>
+        </member>
+        <member name="P:ComPDFKitViewer.Helper.D2D.D2DRenderHost.TextureBudgetBytes">
+            <summary>
+            How many bytes of page textures the cache may hold on this adapter.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.D2D.D2DRenderHost.UpdateBitmapRect(ComPDFKitViewer.Helper.D2D.D2DTextureHandle,System.Int32,System.Int32,System.Byte[],System.Int32,System.Int32,System.Int32)">
+            <summary>
+            Overwrites a rectangle of an existing texture, leaving the rest of it intact.
+            </summary>
+            <remarks>
+            Lets content editing place a re-rendered region into the page image already on the GPU
+            instead of re-uploading the whole page. Does not need a frame to be open: the copy goes
+            straight into the bitmap, not through the draw pipeline.
+            </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.D2D.D2DRenderHost.PushAxisAlignedClip(ComPDFKitViewer.Helper.D2D.D2DRectF)">
+            <summary>
+            Clip subsequent drawing to a rectangle, the Direct2D counterpart of
+            DrawingContext.PushClip. Callers must pop in a finally block: an unbalanced push makes
+            EndDraw fail with D2DERR_PUSH_POP_UNBALANCED and takes the whole frame down.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.D2D.D2DRenderHost.DetachBackBuffer">
+            <summary>
+            Unbinds the shared surface from the D3DImage without touching the native context.
+            </summary>
+            <remarks>
+            Unlike ReleaseDeviceResources this keeps the Direct2D context alive, so a front buffer
+            that comes back can re-bind without a full re-initialization. Any frame in flight is
+            abandoned first: the lock has to be released before the buffer can be cleared.
+            </remarks>
+        </member>
+        <member name="T:ComPDFKitViewer.Helper.D2D.D2DCompositeLayer">
+             <summary>
+             One texture's contribution to an item drawn from several of them.
+             </summary>
+             <remarks>
+             A RenderData carries one texture, which is why a visible-block item whose region no single
+             texture covers has nothing to draw - the blank page during a zoom. Layers lift that limit:
+             the item keeps a list of these and Direct2D draws each one, source rect to destination
+             rect, all of it staying in video memory. WPF solves the same problem in
+             PageRenderCache.TryOverlapOnto by compositing into a byte[] first, which is not available
+             here once the CPU pixels are released after upload - and would give up zero-copy anyway.
+            
+             Destination is expressed in the same units as the item's own draw rectangle so the layers
+             stay valid however that rectangle is finally positioned.
+             </remarks>
+        </member>
+        <member name="F:ComPDFKitViewer.Helper.D2D.D2DResidentRegistry._byPage">
+             <summary>
+             Entries grouped by page. Every scan in this class filters by page index, and the
+             registry holds hundreds of entries at once (493 measured), so scanning all of them to
+             find the one or two belonging to a page was the bulk of the work on the zoom path.
+             </summary>
+             <remarks>
+             Keyed on int rather than on PageRenderCacheKey: a generic instantiated over a struct
+             from this assembly cannot be precompiled into the ReadyToRun image - the framework's
+             Dictionary lives in another version bubble - so those lookups run as shared code until
+             the method gets hot enough to be re-jitted. Dictionary&lt;int, ...&gt; has a precompiled
+             instantiation in the framework itself.
+            
+             Maintained by AddToPageIndex/RemoveFromPageIndex, which the three mutation points -
+             RegisterAndAcquire, MoveEntry, InvalidateEntry - all go through.
+             </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.D2D.D2DResidentRegistry.GetPageEntries(System.Int32)">
+            <summary>
+            Entries for one page, or an empty list. The returned list is the live one - callers that
+            mutate entries must copy first.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.D2D.D2DResidentRegistry.VerifyPageIndexNoLock(System.String)">
+             <summary>
+             Verifies the page index still mirrors the main table. Diagnostic only, and only under
+             EnableLog.
+             </summary>
+             <remarks>
+             The index is maintained by hand at three mutation points, so a fourth one added later
+             without touching it would silently desynchronise: entries missing from the index are
+             never found and re-render forever, entries lingering in it are handed out after being
+             invalidated. Both surface far from the cause. This turns either into one log line at
+             the moment it happens.
+            
+             Called from InvalidatePage rather than from the mutation points - it is O(pages) and
+             those run several times per frame.
+             </remarks>
+        </member>
+        <member name="F:ComPDFKitViewer.Helper.D2D.D2DResidentRegistry._pageEditGeneration">
+            <summary>
+            Edit generation of the most recent edit-mode picture registered for each page, whether
+            it arrived as a render or as a patch. Read only by <see cref="M:ComPDFKitViewer.Helper.D2D.D2DResidentRegistry.RetainPageEditTextures(System.Int32,System.Boolean)"/>,
+            which has to tell that picture from the leftovers of earlier generations.
+            </summary>
+            <remarks>
+            Last write wins rather than the highest value: leaving content edit resets the edit
+            generation counters, so the next session starts back at one and a high-water mark
+            would never be matched again.
+            </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.D2D.D2DResidentRegistry.RebindPatchedIdentitiesToEditKey(System.Collections.Generic.List{System.Int64},System.Int32)">
+             <summary>
+             Moves the textures a patch actually wrote into onto the key an edit frame will ask
+             for. Anything it did not touch keeps its old key and expires with the generation.
+             </summary>
+             <remarks>
+             Identities rather than a page and a size, so the caller decides what belongs: every
+             texture of the zoom being edited, whether or not the patch rectangle crossed it, and
+             nothing from another zoom.
+            
+             RenderForm moves with the generation. Patching only ever happens inside content edit,
+             and a page that entered the mode by reusing its viewer-mode texture outright has that
+             texture registered under RenderForm=false - the edit frame asks for RenderForm=true
+             and would miss it. Advancing the generation alone was worse than a miss: no
+             RenderForm=false key ever carries a non-zero generation, so the entry became
+             unreachable from either mode.
+             </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.D2D.D2DResidentRegistry.DropSupersededEditEntriesNoLock(System.Int32,System.Int32)">
+             <summary>
+             Keeps the edit-mode textures an edited page can still show after the mode ends, and
+             drops the rest.
+             </summary>
+             <remarks>
+             Leaving content edit used to invalidate every resident entry of an edited page, so the
+             page came back blank and rasterized again - with the CPU pixels released after upload,
+             those textures were the only copy of it.
+            
+             Kept: entries at the page's current edit generation, the one the last render or patch
+             left behind. Dropped: everything older - a whole page left at another zoom, or a tile
+             from before the last edit. Their pixels predate at least one edit.
+            
+             Generation alone decides it, for tiles as much as for whole pages. A tile reaches the
+             current generation one of two ways - patched, if the edit rectangle crossed it, or
+             rasterized again, because the edit expired its key. Either way a tile still filed
+             under the current generation was brought up to date after the last edit.
+            
+             The current generation is read from the registry's own record rather than taken as
+             the largest one still present. Once the newest texture is evicted, the largest
+             remaining generation is an older picture, and promoting it would put pre-edit pixels
+             back on screen.
+             </remarks>
+             <param name="pageIndex">The page whose edit-mode textures are being settled.</param>
+             <param name="rebindToViewerKey">
+             True re-files what survives under the viewer key, so the page is simply found. False
+             keeps RenderForm set, which puts it out of reach of the main lookup and leaves it to
+             the cross-mode fallback - a placeholder the viewer-mode render then replaces. That is
+             the answer for a page carrying annotations, whose two modes do not draw alike: its
+             picture is worth showing while the render runs, but it is not the finished page.
+             </param>
+             <summary>
+             Drops this page's textures from edit generations older than <paramref name="generation"/>.
+             </summary>
+             <remarks>
+             Only safe to call once a texture at the current generation exists, which is why the
+             patch path calls it after a successful patch rather than when the edit is marked: a
+             scaled placeholder can be built from that one texture at any zoom, so nothing is left
+             without a source.
+            
+             The superseded ones cannot serve any purpose. A patch only reaches the zoom level it
+             was rendered at, so every other level keeps the picture from before the edit; the
+             scaled lookup then offers them as placeholders and zooming shows pre-edit content.
+             Measured on a page edited twice: 19 resident textures, exactly one at the current
+             generation, the rest at two older ones with several zoom levels stored twice over.
+             </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.D2D.D2DResidentRegistry.RebindEntryToKey(ComPDFKitViewer.Helper.PageRenderCacheKey,ComPDFKitViewer.Helper.PageRenderCacheKey)">
+            <summary>
+            Re-files the entry under sourceKey to targetKey, so the next frame's exact lookup finds
+            it under the mode that is actually asking.
+            </summary>
+            <remarks>
+            The cross-mode exact reuse of an annotation-free page borrows the other mode's texture
+            but used to leave the registry untouched. Every subsequent frame then missed its exact
+            lookup again, was marked as needing a render, went back to the render thread, borrowed
+            again, was delivered - and was immediately replaced by yet another frame: a frame loop
+            that kept the page's edit boxes flickering out of existence until a real render finally
+            registered the edit-mode key. Moving the entry ends the loop at the first reuse, and
+            matches what the exit path already expects - an unedited page leaves content edit with
+            its texture on the edit key, which the viewer-side fallback of 18.6 takes back.
+            </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.D2D.D2DResidentRegistry.MoveEntry(ComPDFKitViewer.Helper.D2D.D2DResidentRegistry.Entry,ComPDFKitViewer.Helper.PageRenderCacheKey)">
+            <summary>
+            Re-files one entry under a different key, keeping its texture and its leases.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.D2D.D2DResidentRegistry.TryGetRenderForm(System.Int64,System.Boolean@)">
+            <summary>
+            The page mode a resident texture was rendered in. False when the identity is unknown
+            to the registry, which the caller must treat as "cannot tell" rather than "viewer".
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.D2D.D2DResidentRegistry.ScaledSourceCost(System.Double)">
+            <summary>
+            How poor a picture this source would produce, lower being better.
+            </summary>
+            <remarks>
+            Logarithmic because scaling cost is a ratio, not a difference: 50% serving 11% is a
+            4.5x downsample and 10% serving 11% is a 1.1x upsample, yet in linear zoom units the
+            first looks "39 away" and the second "1 away" - and in plain factors, 4.5 and 0.91
+            cannot be compared at all without a logarithm.
+            </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.D2D.D2DResidentRegistry.IsSharperScaledSource(System.Double,System.Double)">
+             <summary>
+             Ranks two candidate placeholder sources by the picture they would produce.
+            
+             Zoom distance was the first rank, and it cannot tell 400% from 200% when the target is
+             300% - both are 100 away, yet one downsamples and stays sharp while the other is a
+             1.5x upscale. Preferring any source at least as dense as the target fixed that but had
+             no ceiling: with 10% and 50% cached, a target of 11% took the 50% texture and drew it
+             through a 4.5x downsample. Bilinear sampling skips most of the source at that ratio,
+             so text broke up - visibly worse than the 1.1x upsample from 10%.
+            
+             Log distance handles both: 400% still beats 200% at a target of 300%, and 10% now beats
+             50% at a target of 11%, because the cost of overshooting grows with the factor instead
+             of being free.
+             </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.D2D.D2DResidentRegistry.TryMapSourceRect(ComPDFKitViewer.Helper.D2D.D2DResidentRegistry.Entry,System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,ComPDFKitViewer.Helper.D2D.D2DResidentRegistry.SourceRect@)">
+             <summary>
+             Maps the target region onto one resident entry, in that entry's texture pixels.
+             Returns false when the entry cannot serve the region at all.
+            
+             Whole pages used to be the only candidates, so above the full-page cache limit the
+             placeholder was whatever low zoom still had one - a 12x upscale at 600% zoom, while
+             hundreds of sharp tiles sat unused because their origin is not the page origin.
+             </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.D2D.D2DResidentRegistry.TryFillComposite(ComPDFKitViewer.Helper.PageRenderCacheKey,ComPDFKitViewer.RenderData,System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,ComPDFKitViewer.RenderImageArea,System.Int32,System.Double)">
+             <summary>
+             Fills the item from several textures at once, each covering part of the region.
+             </summary>
+             <remarks>
+             The single-texture path (TryFillScaled) requires one texture to cover the whole region,
+             which a visible-block tile can never do after a zoom: the grid is cut from the page's
+             pixel size, so every boundary moves and a target tile lands across four source tiles.
+             That refusal is the blank page during a zoom. Here partial cover is the normal case and
+             the pieces are drawn one after another.
+            
+             The result is a placeholder and must be filled in as such - approximate pixels standing
+             in until the real render arrives. The caller marks it: never ImagePreFilledExact, or
+             the page stops being tiled and never re-renders.
+            
+             Order is by scale ascending, so the most stretched layer is drawn first and sharper
+             ones cover it - the same arrangement as the two passes of
+             PageRenderCache.TryOverlapOntoCore.
+             </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.D2D.D2DResidentRegistry.ComparePaintOrder(ComPDFKitViewer.Helper.D2D.D2DResidentRegistry.CompositeCandidate,ComPDFKitViewer.Helper.D2D.D2DResidentRegistry.CompositeCandidate)">
+            <summary>
+            Orders candidates for selection: tiles before whole pages, then by how faithfully each
+            can reproduce the region - a source at least as dense as the target first, the least
+            oversized among those, the least undersized among the rest. The second half matches
+            IsSharperScaledSource, which ranks the single-texture path.
+            </summary>
+            <remarks>
+            Tiles come first regardless of density, because selection keeps a candidate only when
+            it covers ground no kept one did. A whole page covers the entire region in one go, so
+            wherever it is taken every tile after it looks redundant and is dropped - the page ends
+            up drawn entirely from one stretched backdrop while sharp tiles of very nearly the
+            right zoom sit unused. Letting the tiles go first makes the whole page what it should
+            be: the thing that fills in whatever the tiles did not reach.
+            </remarks>
+            <summary>
+            Orders the chosen layers back to front: the whole-page backdrop, then tiles from most
+            stretched to sharpest so the best available pixels end up on top.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.D2D.D2DResidentRegistry.WholePageOutranksTiles(System.Collections.Generic.List{ComPDFKitViewer.Helper.D2D.D2DResidentRegistry.CompositeCandidate})">
+            <summary>
+            Whether the best whole-page texture would produce a better picture than the best tile,
+            by enough of a margin to be worth abandoning the composite.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.D2D.D2DResidentRegistry.SelectContributingCandidates(System.Collections.Generic.List{ComPDFKitViewer.Helper.D2D.D2DResidentRegistry.CompositeCandidate},System.Int32,System.Double,System.Double,System.Double,System.Double)">
+            <summary>
+            Walks the candidates in the order given and keeps those that cover ground none of the
+            kept ones did, up to the layer limit.
+            </summary>
+            <remarks>
+            Two jobs at once. It bounds the number of draws, and because the input is sharpest
+            first, whatever a sharper layer already covers stops a blurrier one from being kept for
+            the same place - the layers that survive are the best available for their area rather
+            than an arbitrary prefix of the list.
+            </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.D2D.D2DResidentRegistry.GetCellRange(System.Double,System.Double,System.Double,System.Double,System.Int32@,System.Int32@)">
+            <summary>
+            Grid cells whose centres fall inside the span, or false if the span is too small or
+            misplaced to contain any centre at all.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.D2D.D2DResidentRegistry.MatchesScaledCacheAttributes(ComPDFKitViewer.Helper.PageRenderCacheKey,ComPDFKitViewer.Helper.PageRenderCacheKey)">
+             <summary>
+             Whether one texture may stand in for another while the exact render runs.
+             </summary>
+             <remarks>
+             The edit generation is deliberately not compared. A placeholder is by definition an
+             approximation that the real render replaces; requiring the generation to match meant
+             that after a single edit every earlier texture of that page became ineligible, and a
+             page scrolled sideways had nothing to show at all - measured with 351 Vis textures
+             resident and a frame that drew none of them. Showing the region as it looked one edit
+             ago, for the moment it takes to rasterize, beats showing white.
+            
+             The mode (RenderForm) is compared, and dropping it has been tried and reverted: with
+             it gone, entering content edit left no object on the page selectable until a scroll
+             happened. Why is not established - the obvious explanation, that the edit frame filling
+             itself from viewer-mode textures defers the render that prepares the edit page, does
+             not survive the fact that an annotation-free page already reuses its texture outright
+             and shows no such symptom. Treat the comparison as load-bearing for a reason not yet
+             understood rather than as a rule with a known mechanism.
+            
+             It still has to be the same page drawn the same way, so everything else is compared.
+             The caller must not treat a match as exact: see the generation check in TryFillScaled.
+             </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.D2D.D2DResidentRegistry.MatchesScaledCacheAttributesIgnoringRenderForm(ComPDFKitViewer.Helper.PageRenderCacheKey,ComPDFKitViewer.Helper.PageRenderCacheKey)">
+            <summary>
+            Everything a scaled source must match except the page mode.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.D2D.D2DResidentRegistry.AllowsCrossModeScaledSource(ComPDFKitViewer.Helper.PageRenderCacheKey,ComPDFKitViewer.Helper.PageRenderCacheKey)">
+             <summary>
+             Whether a viewer-mode texture may stand in as the scaled placeholder for an edit-mode
+             target (never the other way round, and never as an exact hit).
+             </summary>
+             <remarks>
+             A page that entered content edit through the cross-mode reuse of 18.6 keeps its texture
+             filed under the viewer key. At the same zoom the cross-mode fallback finds it, but zooming
+             asks for a scaled source, and requiring RenderForm to match left such a page with no
+             placeholder at all - measured as a 733ms blank while its edit-mode render was in flight,
+             while the neighbouring pages, which had been rendered in edit mode and therefore owned a
+             RenderForm=true texture, showed a scaled placeholder throughout.
+            
+             Restricted to an unedited page on purpose. Once a page has been edited, its viewer-mode
+             texture is by definition a picture of the content from before the edit, and putting that
+             on screen is exactly the regression 18.11 kept re-fixing. Both generations must read
+             zero: the target's, and the candidate's.
+            
+             The opposite direction - a viewer frame reusing an edit-mode texture - is left to
+             TryFillCrossModeFullPlaceholder, which has its own guard requiring the page to have been
+             edited.
+             </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.D2D.D2DResidentRegistry.InvalidateRenderForm(System.Boolean)">
+            <summary>
+            Drops the textures rendered in one page mode, keeping the other.
+            </summary>
+            <remarks>
+            Mirrors PageRenderCache.InvalidateRenderForm. Switching into content edit invalidates
+            the edit-mode textures but must keep the viewer-mode ones: with the CPU page cache
+            releasing its pixels right after upload, they are the only surviving copy of the page
+            and the only thing that can stand in until the edit-mode render lands.
+            </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.D2D.D2DTextureCache.TextureMetadata.CoversSameRegion(ComPDFKitViewer.Helper.D2D.D2DTextureCache.TextureMetadata)">
+            <remarks>
+            The page size is part of the region, not decoration. A tile is 256x512 at every
+            zoom and its coordinates are in page pixels, so tile (0,0) at one zoom and tile
+            (0,0) at another agree on all four of the numbers above while covering completely
+            different parts of the document. Comparing only those four made
+            RemoveSupersededResidentTextures read them as generations of one region and keep
+            the newest two - a zoom three steps long deleted where it started. Measured as
+            composite sources falling from 61 to 8 across one continuous zoom, which is the
+            blank page it was supposed to fill.
+            </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.D2D.D2DTextureCache.PatchPageTextureRegion(ComPDFKitViewer.Helper.D2D.D2DRenderHost,System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.Byte[],System.Int32,System.Int32,System.Int32,System.Int32)">
+             <summary>
+             Writes a re-rendered edit region into the page's full-page textures, so an edit shows up
+             without re-rasterizing the page.
+             </summary>
+             <remarks>
+             Replaces what the CPU-side full-page cache patch used to do. That patch needs the page's
+             pixels in managed memory, and Direct2D releases them right after upload, so it always
+             missed and fell back to marking the page dirty - a whole-page re-render for a one-line
+             edit. Patching the texture keeps the pixels where they already are.
+            
+             Every matching texture of the page is patched, not just one: a page can hold textures
+             for several zoom levels, and leaving the others stale would show pre-edit content after
+             zooming back. Textures of a different size belong to another zoom and are skipped -
+             scaling the patch would blur it.
+             </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.D2D.D2DTextureCache.TryPatchTileRegion(ComPDFKitViewer.Helper.D2D.D2DRenderHost,ComPDFKitViewer.Helper.D2D.D2DTextureKey,ComPDFKitViewer.Helper.D2D.D2DTextureHandle,System.Int32,System.Int32,System.Int32,System.Int32,System.Byte[],System.Int32,System.Int32,System.Int32)">
+             <summary>
+             Writes the part of an edit patch that lands inside one visible-area tile.
+             </summary>
+             <remarks>
+             A tile covers [RenderLeft, RenderLeft+RenderWidth) of the page, recorded in its
+             metadata, and the patch rectangle is in the same full-page pixels - so the overlap is
+             a plain intersection. Without this a tiled page was patched not at all: the selection
+             above matched full-page size only, so every edit fell back to marking the page dirty
+             and re-rasterizing all of its tiles, measured at 30 tiles for one line of text.
+            
+             The overlap is copied out because UpdateBitmapRect reads its source from offset zero.
+             A patch spans a few tiles at most, so this is a few hundred KB against the SDK renders
+             it saves.
+             </remarks>
+        </member>
+        <member name="F:ComPDFKitViewer.Helper.D2D.D2DTextureCache._progressiveSnapshotKeys">
+            <summary>
+            Textures uploaded from progressive snapshots, keyed by page. Each is superseded by the
+            next snapshot of the same page and by the finished render, so at most one is kept.
+            </summary>
+            <remarks>
+            None of the existing cleanup paths reach these. RemoveSupersededResidentTextures runs
+            inside RegisterResidentTexture, which returns early for progressive pixels;
+            TrimObsoleteZoomTextures only drops identity-carrying textures that are placeholders;
+            and the finished render's identity is positive while a snapshot's is negative, so the
+            "same content, older generation" comparison deliberately skips across the two
+            sequences. Without this map a heavy page left four or five dead textures - about 62MB
+            at 15.6MB each - occupying the budget until LRU eviction.
+            </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.D2D.D2DTextureCache.TrackProgressiveSnapshot(ComPDFKitViewer.RenderData,ComPDFKitViewer.Helper.D2D.D2DTextureKey)">
+            <summary>
+            Retires the page's previous snapshot texture, then remembers this one if it is itself
+            a snapshot. The finished render arrives with a non-progressive pixel source and so
+            only retires, leaving nothing tracked.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.D2D.D2DTextureCache.TryGetTextureByIdentity(ComPDFKitViewer.Helper.D2D.D2DRenderHost,System.Int64)">
+            <summary>
+            Looks up a texture by resident identity alone, for items drawn from several of them.
+            Returns null if it has been evicted or belongs to a stale device generation.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.D2D.D2DTextureCache.RemoveSupersededResidentTextures(ComPDFKitViewer.Helper.D2D.D2DTextureKey)">
+             <summary>
+             Drops older generations of the same page once newer ones are resident.
+            
+             Content editing advances the cache entry's identity on every edit, and each identity
+             becomes its own texture. TrimObsoleteZoomTextures exempts non-placeholder resident
+             textures, so nothing removed them until the budget filled: measured at 45 to 70 entries
+             for one page at one zoom, 45 x 5.3MB = 238MB.
+             </summary>
+        </member>
         <member name="T:ComPDFKitViewer.Helper.IHistory">
             <summary>
             IHistory
@@ -2150,6 +3533,26 @@
             Update
             </summary>
         </member>
+        <member name="M:ComPDFKitViewer.Helper.PageRenderCache.RentStorage(System.Byte[],System.Int32,System.Int32,System.Boolean@)">
+             <summary>
+             Takes the cache's own copy of a buffer from the pixel pool rather than allocating it.
+            
+             These copies are page-sized, so allocating them fresh puts several MB on the large
+             object heap per call and hands it to the collector on eviction. Content editing made
+             that dominant: 805 patches in one session drove the managed heap to 677MB with single
+             collections reclaiming 353MB. Ownership is moved to the cache the same way
+             PutOwnedPooledAndLease does, so eviction returns the buffer instead of dropping it.
+            
+             Sizes the pool will not take come back as a plain array and are stored as before.
+             </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.PageRenderCache.LogLockWait(System.String,System.Int64,System.Int64,ComPDFKitViewer.Helper.PageRenderCacheKey)">
+            <summary>
+            Reports how long a caller waited to enter _lock. Must be called AFTER the lock is
+            released: the log sink used to open a file inline, so logging from inside the critical
+            section made every other thread wait for the very stall being reported.
+            </summary>
+        </member>
         <member name="T:ComPDFKitViewer.Helper.PixelBufferPool">
             <summary>
             A lightweight pool for pixel byte[] buffers used in PDF rendering.
@@ -2158,16 +3561,23 @@
             Thread safety: The pool uses locking internally and is safe for concurrent access
             from render thread (Rent) and UI thread (Return).
             
-            Design: Returned arrays may be larger than requested (bucketed by power-of-2).
+            Design: Returned arrays may be larger than requested. Small buffers use power-of-2
+            buckets; buffers above 8 MB use 4 MB steps to limit large-image internal waste.
             Callers must track the actual required length separately.
             </summary>
         </member>
-        <member name="M:ComPDFKitViewer.Helper.PixelBufferPool.Rent(System.Int32)">
+        <member name="M:ComPDFKitViewer.Helper.PixelBufferPool.GetMaxBuffersForBucket(System.Int32)">
+            <summary>
+            How many buffers of the given bucket size the pool may hold.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.PixelBufferPool.Rent(System.Int32,System.String)">
             <summary>
             Rent a byte[] buffer of at least the specified size.
             The returned array may be larger than requested.
             </summary>
             <param name="minimumLength">The minimum required length.</param>
+            <param name="owner">Automatically populated with the renting method name.</param>
             <returns>A byte[] of at least minimumLength. Never null.</returns>
         </member>
         <member name="M:ComPDFKitViewer.Helper.PixelBufferPool.Return(System.Byte[])">
@@ -2184,7 +3594,7 @@
         </member>
         <member name="M:ComPDFKitViewer.Helper.PixelBufferPool.GetBucketSize(System.Int32)">
             <summary>
-            Round up to the next power of 2 for bucketing.
+            Use power-of-2 buckets for small buffers and 4 MB steps for large pixel buffers.
             </summary>
         </member>
         <member name="T:ComPDFKitViewer.Helper.RenderQueueItem">
@@ -2240,6 +3650,62 @@
             Create a final render task (full resolution, low priority)
             </summary>
         </member>
+        <member name="T:ComPDFKitViewer.Helper.MarkupQuadHelper">
+             <summary>
+             Puts the QuadPoints of a text markup annotation into the order the markup annotations draw
+             from: upper-left, upper-right, lower-left, lower-right of each quadrilateral, relative to
+             the text it covers.
+             </summary>
+             <remarks>
+             That is the order Acrobat writes and the drawing code assumes - the underline runs along
+             the third and fourth point, the strikeout halfway up from them. The specification does not
+             pin the order down, and files from other producers use others: lower-left, upper-left,
+             lower-right, upper-right turned an underline into a short vertical stroke at the end of
+             the text (Redmine #37274).
+            
+             Four points alone cannot tell such a quadrilateral apart from one over text turned by
+             ninety degrees, so the text under it decides. A quadrilateral that is wider than tall and
+             already in reading order for upright text is used as it is, without asking the text page;
+             for any other the characters under it give the direction the text runs in. The text page
+             reports character boxes without the glyph rotation, so that direction comes from the
+             order of the characters - the index grows in reading direction - not from their boxes.
+             Where the text cannot tell, the points are left as they are, which is what the drawing
+             code did before.
+             </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.MarkupQuadHelper.IsUprightLine(ComPDFKit.Import.CPoint,ComPDFKit.Import.CPoint,ComPDFKit.Import.CPoint)">
+            <summary>
+            True when the points read left to right and top to bottom on the page - the first edge
+            runs to the right and the second point down from the first lies below it - and the
+            first edge is the longer one, as it is over a line of upright text. Coordinates grow
+            downwards.
+            </summary>
+            <remarks>
+            The length matters on a rotated page: the points are in the page's displayed
+            orientation there, and lower-left, upper-left, lower-right, upper-right over a line
+            turned to run downwards passes the order test alone.
+            </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.MarkupQuadHelper.OrderByText(ComPDFKit.PDFPage.CPDFTextPage,ComPDFKit.Import.CPoint,ComPDFKit.Import.CPoint,ComPDFKit.Import.CPoint,ComPDFKit.Import.CPoint)">
+            <summary>
+            Orders the quadrilateral by the direction of the text under it, or returns null when
+            the text does not tell.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.MarkupQuadHelper.ReadingDirection(ComPDFKit.PDFPage.CPDFTextPage,ComPDFKit.Import.CPoint,System.Double,System.Double,System.Int32@,System.Double@,System.Double@)">
+            <summary>
+            Looks up the characters along an edge through the centre. Returns how many different
+            characters were found and, when there are at least two, the edge pointed the way the
+            index grows from the first of them to the last; otherwise a zero direction.
+            </summary>
+        </member>
+        <member name="E:ComPDFKitViewer.Helper.RenderThread.OnProgressivePreviewGenerated">
+            <summary>
+            Raised while a page is still rasterizing, carrying the frame with partial pixels so
+            it can be drawn early. The frame is still owned by the render thread: the handler
+            must not return its buffers or refill its items.
+            </summary>
+        </member>
         <member name="E:ComPDFKitViewer.Helper.RenderThread.QualityUpgradeReady">
             <summary>
             Fired from the prefetch thread after a scale-placeholder page is upgraded to
@@ -2260,6 +3726,39 @@
         <member name="P:ComPDFKitViewer.Helper.RenderThread.PrefetchBehind">
             <summary>How many pages behind to prefetch. 0 = disabled.</summary>
         </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.AvalancheHash(System.Int32)">
+             <summary>
+             Spreads a hash across all of its bits, so that taking it modulo the lock count uses
+             more than the low bits.
+             </summary>
+             <remarks>
+             PageRenderCacheKey hashes as h = h * 31 + field, which leaves each field multiplied by
+             a power of 31. Modulo 128 those powers cycle 31, 65, 95, 1, ... and the two fields that
+             distinguish one tile of a page from another - RenderLeft and RenderTop - land on 31 and
+             1. Tile coordinates are multiples of 256 and 512, and both 256 * 31 and 512 are
+             divisible by 128, so every tile of a page at one zoom collapsed onto a single lock and
+             the two render workers took strict turns. Only the page's bottom row, being a different
+             height, hashed elsewhere, and it was the sole source of what little overlap there was.
+            
+             Measured on one drawing, over segments of comparable weight (tile median about 180ms):
+             the two workers' time-axis occupancy went from 1.07 to 1.86, with per-tile time
+             unchanged - the saving is all queueing. The SDK itself renders two document instances
+             at 1.8x, so nothing was wrong below this layer.
+            
+             This is the lowbias32 finaliser.
+             </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.Wait">
+            <summary>
+            Blocks until the render thread has exited. Call after <see cref="M:ComPDFKitViewer.Helper.RenderThread.Quit"/>.
+            </summary>
+            <remarks>
+            Joins the thread instead of polling: the old 100 ms sleep made every close wait at
+            least that long, even when the thread had already left its loop. The render thread
+            never makes a synchronous call into the dispatcher, so joining from the UI thread
+            cannot deadlock.
+            </remarks>
+        </member>
         <member name="M:ComPDFKitViewer.Helper.RenderThread.HasCacheForPage(System.Int32)">
             <summary>
             Returns true if the page render cache has any entry for the given page index.
@@ -2276,6 +3775,101 @@
             Invalidate the entire render cache (call when document changes or is closed).
             Also clears thumbnails and quality-upgrade state.
             </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.RecordProgressiveForm(System.Int32,System.Double,System.Int32)">
+            <summary>
+            Records how many visibly different snapshots a page produced at this zoom, so the next
+            render at the same bucket knows whether progressive rendering has any visible form here.
+            </summary>
+            <remarks>
+            Latest value, not a maximum: the page's content can change (an edit, a different draw
+            mode) and a max would never correct downwards.
+            </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.GetProgressiveForm(System.Int32,System.Double)">
+            <summary>
+            How many visibly different snapshots this page produced at this zoom last time, or -1
+            when it has never been measured here.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.UpdatePageContentSettled(ComPDFKitViewer.RenderFrame)">
+             <summary>
+             Whether the next render of this page should use a progressive session at all.
+             </summary>
+             <remarks>
+             Unmeasured pages answer true so that they get measured; only a page known to produce
+             fewer than <see cref="F:ComPDFKitViewer.Helper.RenderThread.MinDistinctSnapshotsForForm"/> different pictures drops to the
+             single blocking call.
+             </remarks>
+             <summary>
+             True only when this page was seen to carry no annotations at all.
+             </summary>
+             <remarks>
+             An edit frame passes renderAnnot=renderForm=true, so annotations and form widgets are
+             rasterized into the page bitmap instead of being drawn by the annotation layer. A page
+             carrying neither has nothing for that flag to add, which is what makes the other
+             mode's texture usable as this mode's finished page.
+            
+             Not pixel-exact: rendering the same annotation-free page both ways and comparing byte
+             for byte showed about 20% of bytes differing, so the two paths rasterize somewhat
+             differently even with the same content. That was reviewed on screen and accepted.
+            
+             A page never observed answers false. Treating it as annotation-free would skip the
+             new mode's render and leave its annotations off screen for as long as the mode lasts.
+             </remarks>
+             <summary>
+             Works out, per page, whether the picture on screen is that page's own content, and
+             writes the answer onto every item of the page.
+             </summary>
+             <remarks>
+             Aggregating is the whole point. A vis page is expanded into a presentation-only
+             full-page item plus the exact tiles; that full-page item is a scaled placeholder which
+             by design never renders (IsDirect2DPlaceholderOnly keeps it out of needsRender), so it
+             is skipped here and the tiles decide. Consumers that only ever see one item of the page
+             - GetRenderDatas returns exactly one in edit mode, and it is the placeholder - cannot
+             reach this conclusion themselves.
+            
+             A page counts as unsettled while any real item is still empty or is showing the other
+             mode's picture. The cross-mode case is the one that matters in edit mode: edit-mode
+             bitmaps are rendered with renderAnnot=true and so bake annotations in, viewer-mode ones
+             do not and rely on AnnotLayer, which edit mode switches off - so borrowing the viewer
+             picture drops the annotations and shows content the page does not hold.
+             </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.IsCrossModeScaledPlaceholder(ComPDFKitViewer.RenderFrame,ComPDFKitViewer.RenderData)">
+             <summary>
+             True when this item is showing the other mode's picture scaled up, on a page where the
+             two modes do not agree.
+             </summary>
+             <remarks>
+             Every scaled source used in edit mode is a RenderForm=false entry, i.e. viewer mode,
+             and viewer-mode bitmaps are rendered with renderAnnot=false while edit-mode ones use
+             true - the same argument is passed for both. So the two pictures differ exactly by the
+             baked-in annotations, and edit mode also switches AnnotLayer off, which is why
+             borrowing the viewer picture makes the annotations disappear. On a page confirmed to
+             have none the two are identical and the placeholder is a fair stand-in.
+            
+             Only a confirmed zero counts: PageViewHelper records an annotation count solely on its
+             empty-result branch, so "has annotations" and "never looked at" are indistinguishable
+             and both must be treated as annotated.
+            
+             A vis page never reaches here - its full-page placeholder is skipped by the caller and
+             its tiles carry real renders - which is why this only ever mattered on the full-page
+             path, where the single item is the placeholder itself.
+             </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.HasProgressiveForm(System.Int32,System.Double)">
+             <summary>
+             Whether this page showed a progressive form - a sequence of different pictures - the
+             last time it was rendered at this zoom.
+             </summary>
+             <remarks>
+             Two is the minimum that reads as accumulation: one snapshot plus the finished page is
+             a single jump, indistinguishable from a placeholder being replaced.
+            
+             Unmeasured pages answer false. That is the safe default - the first render at a new
+             zoom bucket keeps its placeholder, and only later renders can drop it.
+             </remarks>
         </member>
         <member name="M:ComPDFKitViewer.Helper.RenderThread.FlushDirtyInvalidations">
             <summary>
@@ -2329,6 +3923,64 @@
             Compute full page pixel dimensions (the entire page at current zoom + scale).
             </summary>
         </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.TryFillDirect2DOtherModeResident(ComPDFKitViewer.RenderFrame,ComPDFKitViewer.RenderData,ComPDFKitViewer.Helper.PageRenderCacheKey,ComPDFKitViewer.Helper.PageRenderCacheKey,System.Int32,System.Int32,System.Int32,System.Int32,System.Boolean,ComPDFKitViewer.RenderImageArea)">
+             <summary>
+             Fills a page, or one visible-area tile of it, from the texture the other page mode
+             left behind, so switching modes does not leave it blank while the new render runs.
+             </summary>
+             <remarks>
+             The WPF path gets this from its CPU page cache, via the ExactNonEditCache placeholder.
+             Direct2D cannot: EnableFullPageGpuOnlyCache evicts the full-page pixels right after
+             upload, so that cache is empty and the only copy of the page lives in
+             video memory. The resident registry does hold it, but under a key carrying the other
+             mode's RenderForm and EditGeneration, which the new mode never asks for.
+            
+             Normally the fill is downgraded to a placeholder afterwards: TryFill marks the item as
+             an exact hit, which would make DataProcessing skip the new mode's render entirely and
+             leave the page showing the old mode's content for good. An annotation-free page is the
+             exception - see PageHasNoObservedAnnotations.
+             </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.HasNoPixels(ComPDFKitViewer.RenderData)">
+             <summary>
+             True when this item still has nothing to draw, counting a GPU texture as something.
+             </summary>
+             <remarks>
+             The usual ImageData length test does not see one: a resident fill releases the CPU
+             buffer and keeps only a lease, so the length reads zero while the item is in fact
+             filled. Anything that would replace those pixels has to ask this instead.
+            
+             The identity is checked against the registry rather than merely being non-zero, which
+             is what HasDirect2DResident already does. An identity whose texture has since been
+             evicted would otherwise read as filled, and the fill that should have replaced it
+             would be skipped - leaving the item with nothing to draw.
+             </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.ShouldTryDirect2DComposite(ComPDFKitViewer.RenderFrame,ComPDFKitViewer.RenderData)">
+             <summary>
+             Whether this item should be assembled from several textures rather than taking the
+             single best one.
+             </summary>
+             <remarks>
+             Tiles included, and they are the point. A tile that missed the exact cache falls to
+             TryFillDirect2DScaledResident, where TryMapSourceRect demands one source cover the
+             whole tile: after a zoom the target tile straddles four source tiles and every one of
+             them is refused, while a whole-page backdrop is exempt from that check and always
+             succeeds. Each tile therefore takes its slice of the backdrop, and thirty-three of them
+             reassemble it across the screen - the blurry page seen during a zoom, arriving through
+             the tiles rather than instead of them. Composition is what lets a tile use the four
+             pieces it actually straddles.
+            
+             Deliberately NOT restricted to zoom frames, though it once was. The frame carrying the
+             zoom flag is only the first one after the change; every frame published while the
+             tiles render - one per completed batch - has the flag cleared, and with the
+             restriction in place their composites were skipped and their unrendered items filled
+             from the whole-page backdrop. Frame accounting showed it directly: the one frame that
+             composed 36 of 36 items was never drawn, and every frame that was drawn had composed
+             nothing. On frames where the exact tiles are resident the calls below never reach
+             this point, so the cost outside the zoom case is nil.
+             </remarks>
+        </member>
         <member name="M:ComPDFKitViewer.Helper.RenderThread.CreateAlignedVisRenderData(ComPDFKitViewer.RenderData,System.Int32,System.Int32,System.Int32,System.Int32)">
             <summary>
             Create a RenderData that renders a block-aligned strip of the page.
@@ -2346,7 +3998,7 @@
             Only renders if no full-page entry exists yet — subsequent calls are instant.
             </summary>
         </member>
-        <member name="M:ComPDFKitViewer.Helper.RenderThread.PreFillCacheHits(ComPDFKitViewer.RenderFrame,System.Boolean,System.Boolean)">
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.PreFillCacheHits(ComPDFKitViewer.RenderFrame,System.Boolean,System.Boolean,System.Boolean,System.Boolean)">
              <summary>
              Synchronously fill render data from cache on the calling (UI) thread.
              Call this after UpdateRenderFrame but before InvalidateVisual so that
@@ -2359,11 +4011,277 @@
              This guarantees pixel-continuous boundaries between strips — no seam lines.
              </summary>
         </member>
+        <member name="P:ComPDFKitViewer.Helper.RenderThread.HasPendingGpuPrefetchUpload">
+            <summary>
+            Whether prefetched textures are still waiting for a frame to upload them.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.PublishProgressivePreview(ComPDFKitViewer.RenderFrame,System.Int32)">
+            <summary>
+            Puts a frame on screen while one of its pages is still rasterizing, so the partial
+            page is visible instead of the previous zoom level staying frozen.
+            </summary>
+            <remarks>
+            The frame object is republished as-is. BaseView.UpdateRenderFrame already handles
+            being handed the frame it is currently showing, and the final publish still does the
+            once-only bookkeeping (annotation snapshot, edit-dirty clear, blend start times).
+            </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.PublishProgressiveSnapshotPreview(ComPDFKitViewer.RenderFrame,System.Int32)">
+            <summary>
+            Publishes a progressive snapshot, at most one per interval for the whole frame.
+            </summary>
+            <remarks>
+            Only snapshots pass through here. The empty frame published before a progressive
+            render starts must never be dropped - it is what evicts the stretched previous zoom -
+            so that caller goes straight to <see cref="M:ComPDFKitViewer.Helper.RenderThread.PublishProgressivePreview(ComPDFKitViewer.RenderFrame,System.Int32)"/>.
+            </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.EnterProgressiveSessionForFrame(ComPDFKitViewer.RenderFrame,System.Int32)">
+             <summary>
+             Installs this frame's progressive callbacks on the calling thread.
+             </summary>
+             <remarks>
+             The callbacks live in [ThreadStatic] fields of PDFHelper, so they exist only on the
+             thread that installed them. The render thread installs them once around
+             DataProcessing, which covers the sequential path - but a parallel worker runs on a
+             pool thread and sees none of it, so PDFHelper finds a null cancel probe and takes the
+             blocking SDK call: no slices, no intermediate pictures, and no way to abandon a
+             superseded render. Each worker installs its own copy.
+            
+             A non-Direct2D frame installs all-null, which is how the WPF path is kept out of
+             progressive rendering even when the render thread rendered a Direct2D frame before it.
+             </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.HasAnyRenderablePixels(ComPDFKitViewer.RenderFrame)">
+            <summary>
+            True when at least one item of the frame has something the compositor can draw,
+            counting a GPU texture as something.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.PublishProgressiveSnapshotToFrameItem(ComPDFKitViewer.RenderData,ComPDFKitViewer.RenderData,System.Int32,System.Int32,System.Int32,System.Int32)">
+            <summary>
+            Copies the visible window of a partially rendered full page into the item the frame
+            actually draws, so a progressive snapshot reaches the screen.
+            </summary>
+            <remarks>
+            Full page rendering fills a detached copy (<c>CreateFullPageRenderData</c>) and only
+            transfers the result to the frame's item once it finishes. A snapshot therefore has to
+            perform that transfer itself, in the same shape as the final one: crop the visible
+            window, and drop the scaled placeholder's resident identity - otherwise GetOrUpload
+            keeps serving the old GPU texture and the new pixels are never uploaded.
+            </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.ShouldSkipScaledPlaceholderForProgressive(ComPDFKitViewer.RenderFrame,System.Int32)">
+             <summary>
+             True when a zoom frame renders full pages progressively, so a page should start from
+             the progressive render itself instead of a rescaled cache image.
+             </summary>
+             <remarks>
+             A scaled placeholder is another zoom level's image stretched to fit: it buys an
+             immediate but blurry picture that the real render then replaces in one jump. When the
+             render publishes partial results anyway, that trade no longer pays - the page can show
+             its content accumulating at the correct resolution instead.
+            
+             Only full-page renders qualify: the visible-block path has no progressive rendering, so
+             dropping its placeholder would leave the page blank until the render finishes.
+             </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.HasStretchedPreviousFrame(ComPDFKitViewer.RenderFrame)">
+             <summary>
+             True when what the compositor is still showing was drawn at another zoom, so blanking
+             the page is an improvement rather than a loss.
+             </summary>
+             <remarks>
+             The empty frame published before a progressive render exists to evict a stretched
+             image. That only pays when there is one. IsZoomFrame cannot answer this on its own -
+             the pending-immediate-zoom flag survives a superseded zoom, so page turns and the
+             frame that ends content edit still read as zoom frames, and blanking them threw away
+             a correct picture for as long as the render took.
+            
+             Leaving content edit clears the previous frame outright, which is the same answer:
+             with nothing recorded at another zoom there is nothing to evict.
+             </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.IsProgressivePlaceholderCandidateFrame(ComPDFKitViewer.RenderFrame)">
+            <summary>
+            The frame-level half of the test, cheap enough to evaluate once per frame.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.ShouldReserveMainDocumentForUi(ComPDFKitViewer.RenderFrame)">
+             <summary>
+             True when this frame must leave the viewer's own document alone, because the user is
+             interacting and the UI thread needs it.
+             </summary>
+             <remarks>
+             CPDFNative keeps one lock per document (GetDocLock, which page pointers are bound to in
+             InitPage), so a render holds it for the whole call - 1 to 3 seconds on a heavy page -
+             and every SDK call the UI thread makes against that document queues behind it:
+             annotations, page sizes, hit testing. Measured with [D2D.UiStall]: 29 stalls in one
+             session, the longest 2393ms, each one alongside activeMainDoc=True. This is a second
+             lock underneath the viewer's own document lock, which is why the LockWait counters
+             showed nothing.
+            
+             Edit frames are excluded: an edited page exists only in the viewer's document, so
+             rendering it anywhere else draws the page as it was before the edit. The pool is also
+             required - with no pool instance available there is nowhere else to render, and no
+             picture at all is worse than a stalled thread.
+             </remarks>
+        </member>
+        <member name="F:ComPDFKitViewer.Helper.RenderThread._nonPoolDocumentLocks">
+            <remarks>
+            Static on purpose. In a split view each CPDFViewer owns its own RenderThread while both
+            share one CPDFDocument, so a per-instance table would hand the two threads different lock
+            objects for the same document and serialize nothing. Keyed by the document, so unrelated
+            documents still never contend.
+            </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.GetRenderDocumentSyncRoot(ComPDFKit.PDFDocument.CPDFDocument)">
+            <summary>
+            Serializes SDK rendering per document instance. One CPDFDocument may only be
+            rasterizing one thing at a time.
+            </summary>
+            <remarks>
+            The pool hands out a lock per instance. The viewer's own document is not in the pool,
+            so this used to return null and rendering on it ran unlocked - safe only because the
+            serial path had one item in flight at a time. The moment the main document renders
+            alongside the pool that stops being true, so it gets a lock of its own here, keyed by
+            the document so a second document (thumbnails, another view) does not share it.
+            </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.RunWithDocumentRenderLock(ComPDFKit.PDFDocument.CPDFDocument,System.Func{System.Boolean})">
+             <summary>
+             Runs a document-mutating operation under the same lock the renderer takes for that
+             document, so a structural page edit can never land while a page of it is rasterizing.
+             </summary>
+             <remarks>
+             Structural edits (import, remove, move, exchange, insert) end in CPDFDocument.ReleasePageList,
+             which frees every cached CPDFPage. A render worker sitting in PDFHelper.GetPDFImage holds one
+             of those pages and is about to call ParsePage on it, so freeing it there is an access violation
+             whose crash site moves with whatever reuses the address. CPDFNative's lock(GetPtrLock(ptr)) is
+             no defence: ClearPage calls UnregisterPtr, dropping the entry, so the two calls can end up on
+             different lock objects entirely.
+            
+             Cancelling the render first is not enough either - CancelActiveRenderForScroll only bumps the
+             generation and empties the queue, and the generation is checked between steps, never inside
+             the native call already in flight. The lock is what actually waits for it to leave.
+            
+             Safe to take from the UI thread: the renderer holds this lock only across GetPDFImage, which
+             never marshals back to the dispatcher, so the wait is bounded by one page rasterization.
+             </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.TryFillCrossModeExactForEditFrame(ComPDFKitViewer.RenderFrame,ComPDFKitViewer.RenderData,System.Int32,System.Int32,System.Int32,System.Int32)">
+            <summary>
+            Attempts the cross-mode exact reuse for a page in an edit-mode frame, and reports
+            success only when the reuse really is exact.
+            </summary>
+            <remarks>
+            True only for an annotation-free page: TryFillDirect2DOtherModeResident keeps the exact
+            marks there and the caller may treat the page as finished. For a page with annotations
+            the fill self-degrades to an ExactNonEditCache placeholder; this returns false so the
+            caller continues into the scaled/render path - the placeholder pixels stay on the item
+            and are either superseded by the scaled fill or shown until the render lands.
+            </remarks>
+        </member>
+        <member name="F:ComPDFKitViewer.Helper.RenderThread._pagesAwaitingEditCommit">
+            <summary>
+            Pages whose picture only exists as a retained edit-mode texture while the background
+            commit runs. Rendering them from the pool copy would publish the pre-edit content
+            under the viewer key, where an exact hit would then cover the edit for good.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.DropStaleViewerCachesAfterEditCommit(System.Collections.Generic.HashSet{System.Int32})">
+            <summary>
+            Drops the viewer-mode entries of the held pages once the commit lands, so the next
+            frame renders them from the committed document. Usually a no-op because the render
+            skip kept those entries from being written; kept as a backstop.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.InvalidateNonEditCacheForModifiedEditPages(ComPDFKit.PDFDocument.CPDFDocument)">
+             <summary>
+             Drops what an edited page leaves behind when content edit ends, keeping the one thing
+             worth keeping: an annotation-free page's own picture.
+             </summary>
+             <remarks>
+             The CPU caches only lose their viewer-mode entries, which predate the edits. The
+             resident textures used to be dropped whole, edit-mode ones included - and with the
+             CPU pixels released right after upload those were the only surviving copy, so every
+             edited page rasterized again on the way out. A page carrying no annotations can keep
+             them instead, re-filed under the key a viewer frame asks for.
+            
+             Still dirty means an edit has not reached the texture yet. The re-render that would
+             have carried it is dropped by the mode switch a few lines below, so keeping the
+             texture would show that edit undone; those pages take the old path and lose theirs.
+            
+             Annotations decide only how the kept texture is used, not whether to keep it. Without
+             any, the two modes draw the page alike and it is simply re-filed under the viewer key.
+             With them, it stays on its edit key, where the cross-mode fallback picks it up as a
+             placeholder - the page stays on screen while the viewer-mode render runs, instead of
+             going blank for the length of it.
+             </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.RetainEditTexturesForContentEditExit(ComPDFKit.PDFDocument.CPDFDocument)">
+             <summary>
+             Keeps the edit-mode textures of the pages that are about to lose their viewer-mode
+             cache, and reports the ones that only kept a cross-mode placeholder.
+             </summary>
+             <remarks>
+             This has to run at the instant of the exit, before the commit is queued: any
+             viewer-mode frame published in between re-registers the same page under the viewer
+             key and the edit entries are gone by the time a deferred retain would look for them.
+             It only touches the GPU registry, so it does not need the document lock.
+            
+             The returned pages are the ones whose picture now lives on the edit key alone. They
+             must not be rendered from the pool copy while the commit runs - it still holds the
+             pre-edit content - and are served from the retained texture instead.
+             </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.InvalidateEditModeCaches">
+             <summary>
+             Drops the edit-mode entries of every page, keeping the viewer-mode ones.
+             </summary>
+             <remarks>
+             For the "hide annotations" toggle. Edit-mode bitmaps have the annotations rasterized
+             into them, so flipping the toggle makes every one of them wrong, while viewer-mode
+             bitmaps never carried annotations and stay valid. Same three caches the entry into
+             content edit clears, and for the same reason.
+            
+             The alternative - putting the flag in the cache key so both variants could live side
+             by side - reaches much further than it looks: cross-mode reuse, scaled sources, exact
+             hits and the patch path all decide "same picture?" from that key, and each has its own
+             idea of which fields may differ.
+             </remarks>
+        </member>
         <member name="M:ComPDFKitViewer.Helper.RenderThread.ReturnBuffer(System.Byte[])">
             <summary>
             Returns a pooled pixel buffer to the pool. Called from CPDFViewer._blendTimer
             when the blur→exact cross-fade animation completes for a page.
             </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.ReturnAbandonedFrameBuffers(ComPDFKitViewer.RenderFrame)">
+             <summary>
+             Returns the CPU buffers of a frame whose render was superseded, leaving anything backed
+             by a GPU texture alone.
+             </summary>
+             <remarks>
+             The original premise - an abandoned frame never reached the UI, so all of its pixels
+             are safe to reclaim - holds only for the WPF path, where the UI receives a frame
+             through OnRenderGenerated and a superseded frame therefore never arrives. Direct2D
+             hands the frame to the background layer separately, and it does so after the render is
+             queued, so a frame emptied here is one the view is about to draw. A scroll produces a
+             frame every ~33ms, each superseding the last, which made this fire on nearly every
+             frame that still had a tile to rasterize: measured 20 of the 31 frames returned here
+             were then drawn as a blank page, 33 items holding 30 leases between them.
+            
+             Pixels in a GPU texture are not this function's to reclaim. A pooled CPU buffer has to
+             come back or the pool starves, but a lease belongs to whichever view holds the frame,
+             and is released when that view takes the next one. Skipping them costs nothing: the
+             CPU side of those items was already freed at upload.
+            
+             The blur snapshot is returned either way. It is a pooled CPU buffer used for the
+             cross-fade and is never what a view draws from, so holding it back would only starve
+             the pool.
+             </remarks>
         </member>
         <member name="M:ComPDFKitViewer.Helper.RenderThread.GetFramePrefetchPageRange(ComPDFKitViewer.RenderFrame,System.Int32@,System.Int32@)">
             <summary>
@@ -2376,10 +4294,44 @@
             Called at the end of DataProcessing (render thread only).
             </summary>
         </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.RetireScalePlaceholder(System.Int32)">
+             <summary>
+             Drops a page from the scale-placeholder set without telling the UI anything.
+             </summary>
+             <remarks>
+             For pages the prefetch worker decided it has nothing to do for - already cached,
+             already a resident texture, too large to prefetch. Removing them matters because the
+             set emptying is what eventually signals the UI; leaving them in kept
+             `_scalePlaceholders.Count == 0` from ever holding, so neither QualityUpgradeReady nor
+             GpuPrefetchReady ever fired and prefetched pages were never picked up.
+            
+             Deliberately silent: a skipped page produced nothing new, and firing the notification
+             here means QualityUpgradeReady -> UpdateRenderFrame -> a fresh frame ->
+             SchedulePrefetch -> _prefetchAbort, which aborts the work in flight and starts the
+             same round again. Measured at one full cycle every 500ms.
+             </remarks>
+        </member>
+        <!-- Badly formed XML comment ignored for member "M:ComPDFKitViewer.Helper.RenderThread.RetireScalePlaceholderAndNotify(System.Int32)" -->
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.ResetPrefetchScheduleMemo">
+            <summary>
+            Forgets what the last prefetch round asked for. Call whenever the inputs to that
+            decision are reset, or an unchanged-looking round would be skipped after the real
+            state moved out from under it.
+            </summary>
+        </member>
         <member name="M:ComPDFKitViewer.Helper.RenderThread.PrefetchWorker">
             <summary>
             Background prefetch thread loop. Runs at BelowNormal priority.
             Exits after 5 seconds of idle (no work).
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.RenderThread.MergeDirect2DVisTiles(System.Collections.Generic.List{ComPDFKitViewer.RenderData},System.Collections.Generic.Dictionary{System.Int32,ComPDFKitViewer.RenderData}@,System.Collections.Generic.Dictionary{System.Int32,System.Windows.Rect}@)">
+            <summary>
+            Picks one item per page to carry that page's annotations, so a Direct2D visible-area
+            page split into GPU tiles emits them once instead of once per tile. The chosen item
+            gets the union of its page's paint rects, which is the strip a non-tiled Vis frame
+            would have produced. WPF frames never set <see cref="P:ComPDFKitViewer.RenderData.IsDirect2DVisTile"/>,
+            so they leave both outputs null and keep the original one-item-per-page behavior.
             </summary>
         </member>
         <member name="M:ComPDFKitViewer.Helper.RenderThread.TryPromoteToExact(ComPDFKitViewer.RenderData,ComPDFKitViewer.RenderFrame)">
@@ -2742,10 +4694,26 @@
             new value
             </returns>
         </member>
+        <member name="M:ComPDFKitViewer.Helper.PageViewHelper.TryGetObservedAnnotCount(ComPDFKit.PDFDocument.CPDFDocument,System.Int32,System.Int32@)">
+            <summary>
+            The annotation count last observed for a page, whichever thread observed it.
+            </summary>
+            <remarks>
+            False for a page never queried. A caller deciding to skip work must not read that as
+            "no annotations".
+            </remarks>
+        </member>
         <member name="M:ComPDFKitViewer.Helper.PageViewHelper.InvalidateAnnotCache(ComPDFKit.PDFDocument.CPDFDocument,System.Int32)">
             <summary>
             Invalidate cached annotation data for a specific page (call after annotation edit).
             </summary>
+            <remarks>
+            The observed count goes with it, back to "never seen" rather than to any number. It
+            is the only signal that this page's annotations changed, and a count left at zero
+            after one was added lets the content-edit switch reuse a texture with nothing baked
+            in - the annotation then vanishes for as long as the mode lasts. The next annotation
+            pass records the new count.
+            </remarks>
         </member>
         <member name="M:ComPDFKitViewer.Helper.PageViewHelper.ClearAnnotCache(ComPDFKit.PDFDocument.CPDFDocument)">
             <summary>
@@ -2798,6 +4766,126 @@
             virtual node list
             </returns>
         </member>
+        <member name="T:ComPDFKitViewer.Helper.DocumentBusyRegistry">
+            <summary>
+            Tracks documents that a background thread is holding for a long native call.
+            The native per-document lock has no TryLock, so managed probes such as
+            <c>Monitor.TryEnter</c> cannot see it: whoever starts the long call registers the
+            document here, and every UI-thread entry point asks before touching the SDK.
+            Static and keyed by document because the tool layer reaches the SDK through static
+            helpers - it has a <see cref="T:ComPDFKit.PDFDocument.CPDFDocument"/> but no viewer.
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.Helper.PDFHelper._progressiveCancelProbe">
+            <summary>
+            Set by the render thread for the duration of one Direct2D frame. While it is present
+            and <see cref="P:ComPDFKitViewer.Helper.D2D.D2DFeatureSwitch.EnableProgressiveRender"/> is on, whole-page
+            rasterization runs in time slices and is abandoned as soon as the probe reports the
+            frame is superseded. Thread-static on purpose: only the thread that installed it
+            renders cancellably, so the WPF path, worker threads and the UI thread all keep the
+            original single blocking SDK call.
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.Helper.PDFHelper._progressivePreviewSink">
+            <summary>
+            Receives a page whose buffer now holds a partial but sharp render, so the frame can
+            be put on screen before the page finishes. Installed together with the cancel probe.
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.Helper.PDFHelper._progressiveSnapshotTransfer">
+            <summary>
+            Transfers a snapshot from the item being rendered to the item the frame draws, when
+            those are different objects. Full page rendering fills a detached copy, so without
+            this the snapshot never reaches the screen.
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.Helper.PDFHelper._progressiveFormSink">
+            <summary>
+            Receives how many visibly different snapshots a finished session produced, so the
+            caller can tell whether this page is worth rendering progressively next time.
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.Helper.PDFHelper._progressiveFormProbe">
+            <summary>
+            Answers whether this page showed a progressive form the last time it was rendered at
+            this zoom. Pages that answer false take the single blocking call instead.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.PDFHelper.SampleContentHash(System.Byte[])">
+            <summary>
+            FNV-1a over a sparse sample of the bitmap, used only to tell two snapshots apart.
+            </summary>
+            <remarks>
+            Stride 97 pixels: coprime with any plausible row width, so the sample walks across
+            rows instead of hitting one column. About 30k reads on a 12MB page - negligible next
+            to the copy that produced the snapshot.
+            </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.PDFHelper.IsWholePageAtOrigin(ComPDFKit.PDFPage.CPDFPage,System.Windows.Rect,System.Single)">
+            <summary>
+            True when the requested output is exactly the whole page drawn from the bitmap origin,
+            which is the only geometry an internal-bitmap progressive session can reproduce.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.PDFHelper.WriteProgressiveSessionLog(System.String,System.Int32,System.Int32,System.Int32,System.Int32,System.Int64,System.Int32,System.Int32)">
+            <summary>
+            One line per progressive session: how many slices it ran, how many previews it
+            published, and how it ended.
+            </summary>
+            <remarks>
+            Slice count is the diagnostic that separates "the page is slow to draw" from "the
+            session keeps returning ToBeContinued after the page is finished" - the two look
+            identical in a plain elapsed-time measurement.
+            </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.PDFHelper.TryRenderPageProgressive(ComPDFKit.PDFPage.CPDFPage,System.Int32,System.Int32,System.UInt32,System.Byte[],System.Int32,System.Boolean,System.Func{System.Boolean},ComPDFKitViewer.RenderData,System.Action{ComPDFKitViewer.RenderData})">
+             <summary>
+             Rasterizes the whole page in cancellable time slices.
+             </summary>
+             <remarks>
+             A session uses SizeX/SizeY as both the bitmap size and the size the page is drawn at,
+             so it can only express "the whole page, anchored at the bitmap origin". Sub-region
+             renders (strips, visible blocks, tiles) would need the bitmap to be smaller than the
+             drawn page, which needs the native matrix-and-bitmap session - not exported. Those
+             callers stay on the blocking path; see the plan's section 19 for the SDK request.
+            
+             Where it is safe the session draws straight into <paramref name="destination"/>
+             (StartProgressiveRenderToBuffer) instead of its own bitmap; see drawInPlace below.
+             </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.PDFHelper.GetPDFImage(ComPDFKitViewer.RenderData,ComPDFKit.PDFDocument.CPDFDocument,System.Double,ComPDFKitViewer.DrawMode,System.UInt32,System.Boolean,System.Boolean)">
+             <summary>
+             Rasterizes the region described by <paramref name="renderNode"/> and returns its pixels.
+             </summary>
+             <remarks>
+             The returned array is NOT the caller's to release. It is the same array installed on
+             <paramref name="renderNode"/>, so the caller must free it through the node -
+             RenderDataBufferOwner.ReleaseImageData, or by transferring it with
+             StoreFullPageCachePixels. Handing it to PixelBufferPool.Return directly hands out a
+             buffer the node still points at, and the pool will lend the same array to someone else.
+            
+             An empty array comes back when the render was cancelled or could not start; the node
+             holds nothing in that case and needs no release.
+             </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Helper.PDFHelper.RenderPageIntoArray(ComPDFKit.PDFPage.CPDFPage,System.Single,System.Windows.Rect,System.UInt32,System.Byte[],System.Int32,System.Boolean)">
+             <summary>
+             Renders into <paramref name="pixels"/> exactly as
+             <see cref="M:ComPDFKit.PDFPage.CPDFPage.RenderPageBitmapWithMatrix(System.Single,ComPDFKit.Import.CRect,System.UInt32,System.Byte[],System.Int32,System.Boolean)"/> does,
+             through RenderPageBitmapWithMatrixToBuffer where the native library has it.
+             </summary>
+             <remarks>
+             The older export renders into a page-sized bitmap of its own and copies that into the
+             array, so every render briefly holds the page twice; when that second allocation fails
+             it returns without drawing anything. RenderPageBitmapWithMatrixToBuffer draws into the array itself.
+             Measured over 361 pages: identical bytes, 0.78x the time, one page-sized allocation less
+             at the peak of each render.
+            
+             The array keeps the old layout (rows width * 4 apart), so callers and caches see no
+             difference. The width is taken from the converted CRect the same way the native side
+             takes it, so the stride cannot disagree with the size it renders.
+             </remarks>
+        </member>
         <member name="T:ComPDFKitViewer.Layer.AnnotLayer">
             <summary>
             annotation layer
@@ -2816,6 +4904,44 @@
         <member name="M:ComPDFKitViewer.Layer.AnnotLayer.#ctor">
             <summary>
             annotation layer
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Layer.AnnotLayer.RemoveBlendCacheOfDirect2DHighlights">
+            <summary>
+            Drop the WPF multiply-blend entries owned by the highlights Direct2D drew this frame.
+            Highlights that fell back to WPF keep their entries: clearing the whole cache made a
+            single fallback in an otherwise GPU-drawn page miss on every frame, which forces
+            DrawOverlayLayersWpf to rebuild a full-resolution RenderTargetBitmap each time.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.Layer.AnnotLayer.TryPushPageClip(ComPDFKitViewer.Helper.D2D.D2DRenderHost,ComPDFKitViewer.AnnotData)">
+            <summary>
+            Clip drawing to the page border the annotation belongs to, mirroring the
+            PushClip(annotData.PaintOffset) every WPF annotation does in its DrawTo. Without it
+            Direct2D drew any overhang across the neighbouring pages and the gutter.
+            </summary>
+            <returns>
+            True when a clip was pushed and the caller owes a PopAxisAlignedClip. An empty
+            PaintOffset means the page bounds are unknown, so nothing is clipped.
+            </returns>
+        </member>
+        <member name="P:ComPDFKitViewer.Layer.AnnotLayer.IsMainDocumentBusy">
+            <summary>
+            True while the background content-edit commit holds the main document. Every drawing
+            path here reaches the SDK - reading annotation pointers, colors and appearances - so
+            the whole layer stands down for the duration.
+            </summary>
+            <remarks>
+            Nothing disappears from the screen: the placeholder shown during the commit is the
+            edit-mode texture, which already has the annotations rasterized in (an edit frame
+            renders with renderAnnot on). Drawing them again here would double them up - the
+            stand-down and the placeholder source are a pair, not a trade-off.
+            </remarks>
+        </member>
+        <member name="M:ComPDFKitViewer.Layer.AnnotLayer.ClaimAllAnnotsWithoutDrawing">
+            <summary>
+            Marks every annotation as Direct2D-rendered without touching the SDK, so the WPF
+            overlay does not rebuild them while the layer is standing down.
             </summary>
         </member>
         <member name="M:ComPDFKitViewer.Layer.AnnotLayer.Draw">
@@ -2871,6 +4997,17 @@
             <returns>
             Annotation
             </returns>
+        </member>
+        <member name="M:ComPDFKitViewer.Layer.AnnotLayer.ShouldDrawFromAppearance(ComPDFKitViewer.BaseObject.BaseAnnot)">
+            <summary>
+            Whether this annotation is drawn from its appearance stream rather than by its own
+            per-type drawing (CPDFViewer.DrawAnnotsFromAppearance).
+            </summary>
+            <remarks>
+            Form fields, polylines and polygons already draw from their appearance. Highlights and
+            redactions keep their own drawing for blending and hover overlays. Annotations without
+            an appearance stream also keep their own drawing.
+            </remarks>
         </member>
         <member name="M:ComPDFKitViewer.Layer.AnnotLayer.GetUpdate(ComPDFKitViewer.BaseObject.BaseAnnot@)">
             <summary>
@@ -3050,6 +5187,32 @@
             Annotation type
             </summary>
         </member>
+        <member name="M:ComPDFKitViewer.BaseObject.BaseAnnot.HasAppearance">
+            <summary>
+            Whether the annotation has an appearance stream (/AP).
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.BaseObject.BaseAnnot.OnDrawnFromAppearance">
+            <summary>
+            Called after the annotation was drawn from its appearance stream instead of by its
+            own drawing, for state that drawing would otherwise have set up.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.BaseObject.BaseAnnot.DrawAppearance">
+            <summary>
+            Draws the annotation's appearance stream as an image into its own visual.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.BaseObject.BaseAnnot.DrawAppearanceTo(System.Windows.Media.DrawingContext,System.Boolean)">
+            <summary>
+            Draws the annotation's appearance stream as an image.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.BaseObject.BaseAnnot.TryDrawAppearanceDirect2D(ComPDFKitViewer.Helper.D2D.D2DRenderHost)">
+            <summary>
+            Draws the annotation's appearance stream on the Direct2D surface.
+            </summary>
+        </member>
         <member name="M:ComPDFKitViewer.BaseObject.BaseAnnot.SetAnnotPoint(System.Windows.Point)">
             <summary>
             offset the annotation based on the existing
@@ -3195,12 +5358,22 @@
              Render form
              </param>
         </member>
+        <member name="M:ComPDFKitViewer.BaseObject.BaseView.IsDirect2DPresentationActive">
+            <summary>
+            Whether this frame is presented through Direct2D and can take a GPU region patch.
+            </summary>
+            <remarks>
+            Deliberately stricter than "is the backend Direct2D": when the host is not ready or the
+            front buffer was lost, presentation falls back to WPF and the picture on screen really
+            does come from LastRenderImage, so the buffer still has to be built.
+            </remarks>
+        </member>
         <member name="M:ComPDFKitViewer.BaseObject.BaseView.GetBackgroundImage(System.Double,System.Double)">
             <summary>
             cache the current render content
             </summary>
         </member>
-        <member name="M:ComPDFKitViewer.BaseObject.BaseView.GetPDFBackgroundImage(ComPDFKit.PDFDocument.CPDFDocument,System.Int32,System.Windows.Rect,System.Double,System.Windows.Rect,ComPDFKitViewer.DrawMode,System.UInt32,System.Boolean,System.Boolean,System.Collections.Generic.Dictionary{System.Int32,ComPDFKitViewer.BaseObject.RenderedPageData})">
+        <member name="M:ComPDFKitViewer.BaseObject.BaseView.GetPDFBackgroundImage(ComPDFKit.PDFDocument.CPDFDocument,System.Int32,System.Windows.Rect,System.Double,System.Windows.Rect,ComPDFKitViewer.DrawMode,System.UInt32,System.Boolean,System.Boolean,System.Collections.Generic.Dictionary{System.Int32,ComPDFKitViewer.BaseObject.RenderedPageData},System.Boolean)">
             <summary>
             refresh the cache data
             </summary>
@@ -3209,6 +5382,103 @@
             <summary>
             draw the cache data
             </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.BaseObject.BaseView.HasRenderableImage(ComPDFKitViewer.RenderData)">
+             <summary>
+             Whether this item has a full page of pixels to draw, wherever they live.
+             </summary>
+             <remarks>
+             Only ever reached from the Direct2D path, so a GPU-resident texture counts. Testing
+             ImageData alone said no for exactly the frames that need it most: once a full page is
+             uploaded, EnableFullPageGpuOnlyCache drops the CPU copy, and the item that is about to
+             be drawn from video memory was reported as having nothing. The white page background
+             went down underneath it, and since the destination rectangle is derived from truncated
+             texture pixels it falls short of PageBound by under a pixel - just enough to leave that
+             white showing along the right and bottom edges at some zoom levels.
+            
+             Deliberately the same set of sources as HasDirect2DDrawableContent: the background is
+             there for items with nothing to show, so the two must agree on what "nothing" means.
+             Not merged with it, though - a pooled buffer is rented and its array can be longer than
+             the data in it, so this one measures ImageDataLength. Suppressing the background is the
+             side that must not be wrong, and the stricter test is the safe one to be wrong in.
+            
+             Composite layers count only when they cover the whole region. They are accepted with
+             partial cover by design (D2DTextureCache.TryFillComposite), and the part they leave
+             uncovered is not painted by anything - a document opened at a high zoom and zoomed out
+             to 100% has tiles for its first screen only, and the rest of the page showed the grey
+             viewer background until the render arrived. The white goes underneath in that case;
+             the sub-pixel white edge it can leave is the lesser evil for a placeholder.
+             </remarks>
+        </member>
+        <member name="F:ComPDFKitViewer.BaseObject.BaseView.MaxPendingSkipLogs">
+            <summary>
+            True when the item has something Direct2D can draw: either a resident GPU texture or
+            CPU pixels to upload. False while its render is still in flight and no placeholder was
+            found. Mirrors the test D2DTextureCache.GetOrUpload uses to pick its source.
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.BaseObject.BaseView.MaxExactSourceRoundingDrift">
+            <summary>
+            How far an exact texture's size may differ from the laid-out size and still be drawn
+            one source pixel to one destination pixel. Anything larger is a different zoom, not a
+            rounding difference - see TryGetDrawImageLayout.
+            </summary>
+        </member>
+        <member name="F:ComPDFKitViewer.BaseObject.BaseView.InnerLayerOverlapDevicePixels">
+            <summary>
+            Device pixels a composite layer's inner edges are grown by, so neighbouring layers
+            overlap instead of leaving a gap - see DrawDirect2DCompositeLayers.
+            </summary>
+        </member>
+        <member name="M:ComPDFKitViewer.BaseObject.BaseView.DrawDirect2DCompositeLayers(ComPDFKitViewer.Helper.D2D.D2DRenderHost,System.Collections.Generic.List{ComPDFKitViewer.Helper.D2D.D2DCompositeLayer},System.Windows.Rect)">
+             <summary>
+             Draws an item assembled from several textures, in the order they were collected.
+             </summary>
+             <remarks>
+             Painter's order: whoever collected the layers put the approximate ones first and the
+             sharp ones last, so later layers cover earlier ones where they overlap. This mirrors
+             the two passes of PageRenderCache.TryOverlapOntoCore, except nothing is composited into
+             a buffer - each layer is one DrawBitmap straight to the target.
+            
+             A layer whose texture has gone (evicted between collection and paint) is skipped rather
+             than failing the frame: the rest still cover most of the item, and the real render is
+             on its way regardless. Only an outright DrawBitmap failure is reported, since that
+             means the device is in trouble.
+             </remarks>
+             <summary>
+             Draws an item from its composite layers. Returns false only when a layer that could be
+             drawn failed to draw.
+             </summary>
+             <remarks>
+             Having nothing to draw is not a failure. The list arrives from the caller so it cannot
+             be emptied underneath this method, and a degenerate destination rect means the item is
+             not on screen - reporting either as a failure sent the entire frame to WPF, which would
+             paint the same nothing after a full software pass.
+             </remarks>
+        </member>
+        <member name="T:ComPDFKitViewer.CPDFAIPageState">
+            <summary>The AI preparation state of a page, see <see cref="M:ComPDFKitViewer.CPDFViewer.GetPageAIState(System.Int32)"/>.</summary>
+        </member>
+        <member name="F:ComPDFKitViewer.CPDFAIPageState.Ready">
+            <summary>Editable: outside AI content editing, or prepared (with or without an AI result).</summary>
+        </member>
+        <member name="F:ComPDFKitViewer.CPDFAIPageState.Pending">
+            <summary>Not prepared yet; preparation starts when the page is shown or requested.</summary>
+        </member>
+        <member name="F:ComPDFKitViewer.CPDFAIPageState.Queued">
+            <summary>Waiting for its turn to be prepared.</summary>
+        </member>
+        <member name="F:ComPDFKitViewer.CPDFAIPageState.Analyzing">
+            <summary>Being prepared: waiting for the AI worker or parsing with its result.</summary>
+        </member>
+        <member name="F:ComPDFKitViewer.CPDFAIPageState.GivenUp">
+            <summary>Preparation failed repeatedly; left alone for the rest of the content edit session.</summary>
+        </member>
+        <member name="T:ComPDFKitViewer.CPDFAIPageEventArgs">
+            <summary>Identifies the page an AI page event is about.</summary>
+        </member>
+        <member name="P:ComPDFKitViewer.CPDFAIPageEventArgs.PageIndex">
+            <summary>Zero-based index of the page.</summary>
         </member>
         <member name="T:ComPDFKitViewer.Widget.BaseWidget">
             <summary>
@@ -3305,6 +5575,16 @@
             <summary>
             Draw polyline measure annotation
             </summary>
+        </member>
+        <member name="T:ComPDFKit.Viewer.Annot.SoundAnnot">
+            <summary>
+            Sound annotation.
+            </summary>
+            <remarks>
+            Drawn from its appearance stream when it has one. Without one the viewer draws the SDK's
+            default sound icon (the image SetSoundPath used to stamp before the caller had to supply
+            it), scaled uniformly and centered, so the annotation stays visible and can be hit.
+            </remarks>
         </member>
         <member name="M:ComPDFKit.Viewer.Annot.SoundAnnot.Draw">
             <summary>

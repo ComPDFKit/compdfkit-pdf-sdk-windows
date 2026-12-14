@@ -57,7 +57,8 @@ namespace TextSearchTest
             {
                 CRect textRect = new CRect();
                 string textContent = "";
-                while (searcher.FindNext(page, textPage, ref textRect, ref textContent, ref findIndex))
+                List<CPoint> pointList = new List<CPoint>();
+                while (searcher.FindNext(page, textPage, ref textRect, ref textContent, ref findIndex, ref pointList))
                 {
                     strings.Add(textContent);
                     rects.Add(new CRect(textRect.left, textRect.bottom, textRect.right, textRect.top));

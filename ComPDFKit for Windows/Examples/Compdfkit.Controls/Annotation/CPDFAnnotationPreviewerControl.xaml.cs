@@ -138,6 +138,23 @@ namespace ComPDFKit.Controls.PDFControl
                     }
                     Line.StrokeDashArray = lineDash.Dashes;
                     break;
+
+                case CPDFAnnotationType.PolyLine:
+                    CPDFLineShapeData polyLineData = annotationData as CPDFLineShapeData;
+                    ShapeGrid.Visibility = Visibility.Visible;
+                    Line.Visibility = Visibility.Visible;
+                    Line.Stroke = new SolidColorBrush(polyLineData.BorderColor);
+                    Line.StrokeThickness = polyLineData.Thickness;
+                    Line.Opacity = polyLineData.Opacity;
+                    Line.Data = Geometry.Parse("M15,55 L30,20 L45,45 L60,15");
+                    DashStyle polyLineDash = new DashStyle();
+                    if (polyLineData.DashStyle.Dashes.Count == 2)
+                    {
+                        polyLineDash.Dashes.Add(polyLineData.DashStyle.Dashes[0] / Math.Max(Line.StrokeThickness, 1));
+                        polyLineDash.Dashes.Add(polyLineData.DashStyle.Dashes[1] / Math.Max(Line.StrokeThickness, 1));
+                    }
+                    Line.StrokeDashArray = polyLineDash.Dashes;
+                    break;
             }
         }
 

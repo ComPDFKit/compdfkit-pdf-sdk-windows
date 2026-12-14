@@ -150,5 +150,29 @@ namespace PDFViewer.Properties {
                 this["FontSubsetting"] = value;
             }
         }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool DrawAnnotsFromAppearance {
+            get {
+                return ((bool)(this["DrawAnnotsFromAppearance"]));
+            }
+            set {
+                this["DrawAnnotsFromAppearance"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool UseWorkerProcess {
+            get {
+                return ((bool)(this["UseWorkerProcess"]));
+            }
+            set {
+                this["UseWorkerProcess"] = value;
+            }
+        }
     }
 }

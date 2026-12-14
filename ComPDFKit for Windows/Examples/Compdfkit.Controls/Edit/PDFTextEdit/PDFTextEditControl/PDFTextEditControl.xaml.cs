@@ -3,7 +3,7 @@ using ComPDFKit.PDFPage;
 using ComPDFKit.PDFPage.Edit;
 using ComPDFKit.Tool;
 using ComPDFKit.Tool.SettingParam;
-using ComPDFKit.Tool.UndoManger;
+using ComPDFKit.Tool.UndoManager;
 using ComPDFKit.Viewer.Helper;
 using ComPDFKitViewer;
 using System;
@@ -11,6 +11,7 @@ using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
@@ -44,6 +45,20 @@ namespace ComPDFKit.Controls.Edit
             {
                 UpdateProper(ref _showBorder, value);
             }
+        }
+
+        private bool _isAILayoutAnalysisEnabled;
+        public bool IsAILayoutAnalysisEnabled
+        {
+            get => _isAILayoutAnalysisEnabled;
+            set => UpdateProper(ref _isAILayoutAnalysisEnabled, value);
+        }
+
+        private bool _isAITableRecognitionEnabled;
+        public bool IsAITableRecognitionEnabled
+        {
+            get => _isAITableRecognitionEnabled;
+            set => UpdateProper(ref _isAITableRecognitionEnabled, value);
         }
         #endregion 
 
@@ -207,7 +222,7 @@ namespace ComPDFKit.Controls.Edit
             {
                 EditEvents.FirstOrDefault().Transparency = (byte)(FontOpacitySlider.Value * 255);
                 DefaultSettingParam defaultSettingParam = ToolView.GetDefaultSettingParam();
-                defaultSettingParam.SetPDFEditParamm(EditEvents.FirstOrDefault());
+                defaultSettingParam.SetPDFEditParam(EditEvents.FirstOrDefault());
             }
             RestoreTextEditFocus();
         }
@@ -283,7 +298,7 @@ namespace ComPDFKit.Controls.Edit
             {
                 EditEvents.FirstOrDefault().Transparency = (byte)(FontOpacitySlider.Value * 255);
                 DefaultSettingParam defaultSettingParam = ToolView.GetDefaultSettingParam();
-                defaultSettingParam.SetPDFEditParamm(EditEvents.FirstOrDefault());
+                defaultSettingParam.SetPDFEditParam(EditEvents.FirstOrDefault());
             }
             if (!FontOpacitySlider.IsMouseCaptureWithin)
             {
@@ -319,6 +334,10 @@ namespace ComPDFKit.Controls.Edit
             TextMarkupUI.TextStrikethroughChanged += TextMarkupUI_TextStrikethroughChanged;
 
             IsMultiSelected = ToolView.GetIsMultiSelected();
+            IsAILayoutAnalysisEnabled = ToolView.GetIsAILayoutAnalysisEnabled();
+            IsAITableRecognitionEnabled = ToolView.GetIsAITableRecognitionEnabled();
+            ToolView.AIEditOptionsChanged -= ToolView_AIEditOptionsChanged;
+            ToolView.AIEditOptionsChanged += ToolView_AIEditOptionsChanged;
             ShowBorder = ToolView.GetEditPen() == null || ToolView.GetEditPen().Thickness != 0;
         }
 
@@ -386,7 +405,7 @@ namespace ComPDFKit.Controls.Edit
             {
                 EditEvents.FirstOrDefault().FontSize = e;
                 DefaultSettingParam defaultSettingParam = ToolView.GetDefaultSettingParam();
-                defaultSettingParam.SetPDFEditParamm(EditEvents.FirstOrDefault());
+                defaultSettingParam.SetPDFEditParam(EditEvents.FirstOrDefault());
             }
             RestoreTextEditFocus();
 
@@ -469,7 +488,7 @@ namespace ComPDFKit.Controls.Edit
                 Color[2] = newBrush.Color.B;
                 EditEvents.FirstOrDefault().FontColor = Color;
                 DefaultSettingParam defaultSettingParam = ToolView.GetDefaultSettingParam();
-                defaultSettingParam.SetPDFEditParamm(EditEvents.FirstOrDefault());
+                defaultSettingParam.SetPDFEditParam(EditEvents.FirstOrDefault());
             }
             RestoreTextEditFocus();
         }
@@ -538,7 +557,7 @@ namespace ComPDFKit.Controls.Edit
             {
                 EditEvents.FirstOrDefault().TextAlign = e;
                 DefaultSettingParam defaultSettingParam = ToolView.GetDefaultSettingParam();
-                defaultSettingParam.SetPDFEditParamm(EditEvents.FirstOrDefault());
+                defaultSettingParam.SetPDFEditParam(EditEvents.FirstOrDefault());
             }
             RestoreTextEditFocus();
 
@@ -613,7 +632,7 @@ namespace ComPDFKit.Controls.Edit
             {
                 EditEvents.FirstOrDefault().IsItalic = e;
                 DefaultSettingParam defaultSettingParam = ToolView.GetDefaultSettingParam();
-                defaultSettingParam.SetPDFEditParamm(EditEvents.FirstOrDefault());
+                defaultSettingParam.SetPDFEditParam(EditEvents.FirstOrDefault());
             }
             RestoreTextEditFocus();
 
@@ -688,7 +707,7 @@ namespace ComPDFKit.Controls.Edit
             {
                 EditEvents.FirstOrDefault().IsBold = e;
                 DefaultSettingParam defaultSettingParam = ToolView.GetDefaultSettingParam();
-                defaultSettingParam.SetPDFEditParamm(EditEvents.FirstOrDefault());
+                defaultSettingParam.SetPDFEditParam(EditEvents.FirstOrDefault());
             }
             RestoreTextEditFocus();
 
@@ -768,7 +787,7 @@ namespace ComPDFKit.Controls.Edit
             {
                 EditEvents.FirstOrDefault().FontName = e;
                 DefaultSettingParam defaultSettingParam = ToolView.GetDefaultSettingParam();
-                defaultSettingParam.SetPDFEditParamm(EditEvents.FirstOrDefault());
+                defaultSettingParam.SetPDFEditParam(EditEvents.FirstOrDefault());
             }
             RestoreTextEditFocus();
 
@@ -944,7 +963,7 @@ namespace ComPDFKit.Controls.Edit
             }
 
             updateAction(editEvent);
-            ToolView?.GetDefaultSettingParam()?.SetPDFEditParamm(editEvent);
+            ToolView?.GetDefaultSettingParam()?.SetPDFEditParam(editEvent);
             return true;
         }
 
@@ -966,6 +985,14 @@ namespace ComPDFKit.Controls.Edit
                     CPDFDocument pdfDoc = pdfViewer.GetDocument();
                     pdfPage = pdfDoc.PageAtIndex(EditEvents.FirstOrDefault().PageIndex);
                     editPage = pdfPage.GetEditPage();
+
+                    CPDFEditTextArea currentTextArea = ToolView.GetCurrentTextArea();
+                    if (currentTextArea != null)
+                    {
+                        textAreas.Add(currentTextArea);
+                        return;
+                    }
+
                     List<CPDFEditArea> editAreas = editPage.GetEditAreaList();
                     foreach (TextEditParam editEvent in EditEvents)
                     {
@@ -990,6 +1017,36 @@ namespace ComPDFKit.Controls.Edit
         {
             ToolView.SetIsMultiSelected((e.Source as CheckBox).IsChecked.GetValueOrDefault());
             RestoreTextEditFocus();
+        }
+
+        private void chkAILayoutAnalysis_Click(object sender, RoutedEventArgs e)
+        {
+            IsAILayoutAnalysisEnabled = (e.Source as CheckBox).IsChecked.GetValueOrDefault();
+            ApplyAIEditOptions();
+        }
+
+        private void chkAITableRecognition_Click(object sender, RoutedEventArgs e)
+        {
+            IsAITableRecognitionEnabled = (e.Source as CheckBox).IsChecked.GetValueOrDefault();
+            ApplyAIEditOptions();
+        }
+
+        private void ApplyAIEditOptions()
+        {
+            Mouse.OverrideCursor = Cursors.Wait;
+            Mouse.UpdateCursor();
+            if (!ToolView.SetAIEditOptions(IsAILayoutAnalysisEnabled, IsAITableRecognitionEnabled))
+            {
+                // Refused (unsaved changes): nothing is re-parsed, so no render will reset the cursor.
+                Mouse.OverrideCursor = null;
+            }
+        }
+
+        /// <summary>The tool turned the AI options off itself; show that in the check boxes.</summary>
+        private void ToolView_AIEditOptionsChanged(object sender, EventArgs e)
+        {
+            IsAILayoutAnalysisEnabled = ToolView.GetIsAILayoutAnalysisEnabled();
+            IsAITableRecognitionEnabled = ToolView.GetIsAITableRecognitionEnabled();
         }
 
         private void chkRTLReadingOrder_Click(object sender, RoutedEventArgs e)
@@ -1026,7 +1083,7 @@ namespace ComPDFKit.Controls.Edit
             {
                 EditEvents.FirstOrDefault().ReadingOrder = isRTL ? CReadingOrderType.RightToLeft : CReadingOrderType.LeftToRight;
                 DefaultSettingParam defaultSettingParam = ToolView.GetDefaultSettingParam();
-                defaultSettingParam.SetPDFEditParamm(EditEvents.FirstOrDefault());
+                defaultSettingParam.SetPDFEditParam(EditEvents.FirstOrDefault());
             }
             RestoreTextEditFocus();
         }

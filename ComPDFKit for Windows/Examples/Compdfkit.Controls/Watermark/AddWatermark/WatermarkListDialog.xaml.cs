@@ -1,6 +1,8 @@
 ﻿using ComPDFKit.PDFDocument;
 using ComPDFKit.PDFWatermark;
 using ComPDFKit.Controls.Helper;
+using ComPDFKit.Tool;
+using ComPDFKit.Worker;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -54,7 +56,7 @@ namespace ComPDFKit.Controls.PDFControl
             }
         }
 
-        private void WatermarkDialog_WindowClosed(object sender, WatermarkData watermarkData)
+        private async void WatermarkDialog_WindowClosed(object sender, WatermarkData watermarkData)
         {
             if (watermarkData != null)
             {
@@ -66,24 +68,40 @@ namespace ComPDFKit.Controls.PDFControl
                 }
                 else
                 {
-                    var path = dialog.SelectedPath;
-                    foreach (var fileInfo in FileGridListWithPageRangeControl.FileInfoDataList)
+                    if (watermarkData.Type != C_Watermark_Type.WATERMARK_TYPE_TEXT && watermarkData.Type != C_Watermark_Type.WATERMARK_TYPE_IMG)
                     {
-                        if (watermarkData.Type == C_Watermark_Type.WATERMARK_TYPE_TEXT)
+                        return;
+                    }
+
+                    var path = dialog.SelectedPath;
+                    List<string> failed = new List<string>();
+                    if (DocumentWorkerSettings.UseWorkerProcess)
+                    {
+                        // Each file is watermarked in a ComPDFKit.Worker process, from the file on disk; the
+                        // SDK runs several at once. The window stays open, disabled, until all are done.
+                        IsEnabled = false;
+                        Cursor = System.Windows.Input.Cursors.Wait;
+                        List<Task> jobs = new List<Task>();
+                        foreach (var fileInfo in FileGridListWithPageRangeControl.FileInfoDataList)
                         {
-                            UpdateByTextWatermarkData(fileInfo.Document, fileInfo.PageRangeList);
+                            jobs.Add(AddWatermarkAsync(fileInfo, GetSavePath(path, fileInfo), failed));
                         }
-                        else if (watermarkData.Type == C_Watermark_Type.WATERMARK_TYPE_IMG)
+                        await Task.WhenAll(jobs);
+                        Cursor = null;
+                        IsEnabled = true;
+                    }
+                    else
+                    {
+                        // In this process, on the documents already opened for the list.
+                        foreach (var fileInfo in FileGridListWithPageRangeControl.FileInfoDataList)
                         {
-                            UpdateByImageWatermarkData(fileInfo.Document, fileInfo.PageRangeList);
+                            AddWatermarkInProcess(fileInfo, GetSavePath(path, fileInfo), failed);
                         }
-                        else
-                        {
-                            return;
-                        }
-                        string savePath = Path.Combine(path, Path.GetFileNameWithoutExtension(fileInfo.Document.FileName) + "_" 
-                            + LanguageHelper.SecurityManager.GetString("FileName_Watermark")) + ".pdf";
-                        fileInfo.Document.WriteToFilePath(savePath);
+                    }
+
+                    if (failed.Count > 0)
+                    {
+                        MessageBox.Show(string.Join(Environment.NewLine, failed));
                     }
                     System.Diagnostics.Process.Start("explorer.exe", "/select," + path + Path.DirectorySeparatorChar + Path.GetFileNameWithoutExtension(FileGridListWithPageRangeControl.FileInfoDataList[0].Document.FileName) + "_Watermark.pdf");
                 }
@@ -91,41 +109,38 @@ namespace ComPDFKit.Controls.PDFControl
             Close();
         }
 
-        private void UpdateByImageWatermarkData(CPDFDocument document, List<int> pageRangeList)
+        private static string GetSavePath(string folder, FileInfoWithRange fileInfo)
         {
-            CPDFWatermark watermark = document.InitWatermark(watermarkData.Type);
-            Bitmap bitmap = new Bitmap(watermarkData.ImagePath);
-            bitmap = CommonHelper.ConvertTo32bppArgb(bitmap);
-            byte[] byteArray = CommonHelper.ConvertBitmapToByteArray(bitmap);
-            watermark.SetImage(byteArray, bitmap.Width, bitmap.Height);
-            watermark.SetScale((float)(watermarkData.ImageScale / 100.0));
-            UpdateByCommonWatermarkData(watermark, pageRangeList);
+            return Path.Combine(folder, Path.GetFileNameWithoutExtension(fileInfo.Document.FileName) + "_"
+                + LanguageHelper.SecurityManager.GetString("FileName_Watermark")) + ".pdf";
         }
 
-        private void UpdateByTextWatermarkData(CPDFDocument document, List<int> pageRangeList)
+        private void AddWatermarkInProcess(FileInfoWithRange fileInfo, string savePath, List<string> failed)
         {
+            CPDFDocument document = fileInfo.Document;
             CPDFWatermark watermark = document.InitWatermark(watermarkData.Type);
-            watermark.SetText(watermarkData.Text);
-            watermark.SetFontName(watermarkData.FontName);
-            watermark.SetTextRGBColor(watermarkData.Color);
-            watermark.SetFontSize(watermarkData.FontSize);
-            watermark.SetScale(1);
-            UpdateByCommonWatermarkData(watermark, pageRangeList);
-        }
-
-        private void UpdateByCommonWatermarkData(CPDFWatermark watermark, List<int> pageRangeList)
-        {
-            for (int i = 0; i < pageRangeList.Count; i++)
+            if (watermarkData.Type == C_Watermark_Type.WATERMARK_TYPE_TEXT)
             {
-                pageRangeList[i]--;
+                watermark.SetText(watermarkData.Text);
+                watermark.SetFontName(watermarkData.FontName);
+                watermark.SetTextRGBColor(watermarkData.Color);
+                watermark.SetFontSize(watermarkData.FontSize);
+                watermark.SetScale(1);
             }
-            watermark.SetPages(CommonHelper.GetPageParmFromList(pageRangeList));
+            else
+            {
+                Bitmap bitmap = CommonHelper.ConvertTo32bppArgb(new Bitmap(watermarkData.ImagePath));
+                byte[] byteArray = CommonHelper.ConvertBitmapToByteArray(bitmap);
+                watermark.SetImage(byteArray, bitmap.Width, bitmap.Height);
+                watermark.SetScale((float)(watermarkData.ImageScale / 100.0));
+            }
+
+            // The list holds 1-based page numbers; the watermark takes a 0-based range.
+            watermark.SetPages(CommonHelper.GetPageParmFromList(fileInfo.PageRangeList.Select(page => page - 1).ToList()));
             watermark.SetRotation((float)(watermarkData.Rotation * Math.PI / 180.0));
             watermark.SetOpacity(watermarkData.Opacity);
-
             watermark.SetVertalign((C_Watermark_Vertalign)(watermarkData.Align / 3));
             watermark.SetHorizalign((C_Watermark_Horizalign)(watermarkData.Align % 3));
- 
             watermark.SetVertOffset(watermarkData.VertOffset);
             watermark.SetHorizOffset(watermarkData.HorizOffset);
             watermark.SetFront(watermarkData.IsFront);
@@ -133,6 +148,73 @@ namespace ComPDFKit.Controls.PDFControl
             watermark.SetVerticalSpacing(watermarkData.VerticalSpacing);
             watermark.SetHorizontalSpacing(watermarkData.HorizontalSpacing);
             watermark.CreateWatermark();
+            if (!document.WriteToFilePath(savePath))
+            {
+                failed.Add(fileInfo.Path);
+            }
+        }
+
+        private async Task AddWatermarkAsync(FileInfoWithRange fileInfo, string savePath, List<string> failed)
+        {
+            try
+            {
+                CPDFWatermarkOptions watermark = watermarkData.Type == C_Watermark_Type.WATERMARK_TYPE_TEXT
+                    ? CreateTextWatermarkOptions()
+                    : CreateImageWatermarkOptions();
+                SetCommonWatermarkOptions(watermark, fileInfo.PageRangeList);
+                await CPDFWorker.AddWatermarkFileAsync(fileInfo.Path, savePath, watermark,
+                    new CPDFFileJobOptions { Password = fileInfo.Password });
+            }
+            catch (Exception ex) when (ex is CPDFWorkerException || ex is ArgumentException || ex is IOException)
+            {
+                failed.Add(fileInfo.Path + ": " + ex.Message);
+            }
+        }
+
+        private CPDFWatermarkOptions CreateImageWatermarkOptions()
+        {
+            Bitmap bitmap = new Bitmap(watermarkData.ImagePath);
+            bitmap = CommonHelper.ConvertTo32bppArgb(bitmap);
+            byte[] byteArray = CommonHelper.ConvertBitmapToByteArray(bitmap);
+            return new CPDFWatermarkOptions
+            {
+                Type = C_Watermark_Type.WATERMARK_TYPE_IMG,
+                ImageData = byteArray,
+                ImageWidth = bitmap.Width,
+                ImageHeight = bitmap.Height,
+                Scale = (float)(watermarkData.ImageScale / 100.0)
+            };
+        }
+
+        private CPDFWatermarkOptions CreateTextWatermarkOptions()
+        {
+            return new CPDFWatermarkOptions
+            {
+                Type = C_Watermark_Type.WATERMARK_TYPE_TEXT,
+                Text = watermarkData.Text,
+                FontName = watermarkData.FontName,
+                TextColor = watermarkData.Color,
+                FontSize = watermarkData.FontSize,
+                Scale = 1
+            };
+        }
+
+        private void SetCommonWatermarkOptions(CPDFWatermarkOptions watermark, List<int> pageRangeList)
+        {
+            // The list holds 1-based page numbers; the watermark takes a 0-based range.
+            watermark.Pages = CommonHelper.GetPageParmFromList(pageRangeList.Select(page => page - 1).ToList());
+            watermark.Rotation = (float)(watermarkData.Rotation * Math.PI / 180.0);
+            watermark.Opacity = watermarkData.Opacity;
+
+            watermark.Vertalign = (C_Watermark_Vertalign)(watermarkData.Align / 3);
+            watermark.Horizalign = (C_Watermark_Horizalign)(watermarkData.Align % 3);
+
+            watermark.VertOffset = watermarkData.VertOffset;
+            watermark.HorizOffset = watermarkData.HorizOffset;
+            watermark.Front = watermarkData.IsFront;
+            watermark.FullScreen = watermarkData.IsFullScreen;
+            watermark.VerticalSpacing = watermarkData.VerticalSpacing;
+            watermark.HorizontalSpacing = watermarkData.HorizontalSpacing;
         }
 
         private void CancelBtn_Click(object sender, RoutedEventArgs e)

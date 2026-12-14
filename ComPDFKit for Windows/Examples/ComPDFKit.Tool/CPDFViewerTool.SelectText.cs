@@ -21,8 +21,28 @@ namespace ComPDFKit.Tool
             selectTextTag = createAnnotTool.GetResTag();
         }
 
+        /// <summary>
+        /// Whether there is text under the mouse pointer.
+        /// </summary>
+        /// <remarks>
+        /// IsTextAtPos makes three SDK calls against the viewer's own document - PageAtIndex,
+        /// GetTextPage, GetCharIndexAtPos. CPDFNative holds one lock per document, and a full-page
+        /// render keeps it for the whole call: 1.7s at 200%, 3.9s at 300% on a heavy page. Asking
+        /// this question from the UI thread mid-render puts the pointer, and everything queued
+        /// behind it, in that wait.
+        ///
+        /// IsRendering does not cover a background content-edit commit - it is left false there on
+        /// purpose - so IsMainDocumentBusy is checked too. Without it, moving the mouse over the
+        /// page while leaving edit mode froze the window for the length of EndAllEditPages.
+        ///
+        /// The cost is that the pointer keeps its arrow shape while a render or a commit is in
+        /// flight, and turns into the I-beam once it lands.
+        /// </remarks>
         public bool IsText()
         {
+            if (PDFViewer == null || PDFViewer.IsRendering || PDFViewer.IsMainDocumentBusy)
+                return false;
+
             RenderFrame frame = PDFViewer.CurrentRenderFrame;
             CPDFDocument doc = PDFViewer.GetDocument();
             if (frame == null || doc == null)
@@ -177,6 +197,26 @@ namespace ComPDFKit.Tool
         {
             BaseLayer baseLayer = PDFViewer.GetViewForTag(selectTextTag);
             (baseLayer as SelectText).CleanSearchInfo();
+        }
+
+        /// <summary>
+        /// 收掉页面上的搜索高亮。
+        /// </summary>
+        /// <remarks>
+        /// 只清画在页面上的那份，搜索面板里的结果列表不受影响：再点结果时由面板重新
+        /// 把结果交回来（SetPageSelectText），高亮照样亮起。
+        /// </remarks>
+        public void CleanSearchHighLight()
+        {
+            SelectText selectText = PDFViewer.GetViewForTag(selectTextTag) as SelectText;
+            if (selectText == null || !selectText.HasSearchInfo())
+            {
+                return;
+            }
+
+            selectText.CleanSearchInfo();
+            // 用 Draw 而不是 CleanDraw：后者只画搜索那份，会把当前的文字选区一起抹掉。
+            selectText.Draw(PDFViewer);
         }
 
         public void HighLightSearchText(List<TextSearchItem> selectTexts)

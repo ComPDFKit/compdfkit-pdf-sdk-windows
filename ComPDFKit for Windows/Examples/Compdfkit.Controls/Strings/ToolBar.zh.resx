@@ -59,6 +59,12 @@
     <data name="Tooltip_Audio" xml:space="preserve">
         <value>音频</value>
     </data>
+    <data name="Tooltip_FileAttachment" xml:space="preserve">
+        <value>附件</value>
+    </data>
+    <data name="Tooltip_PolyLine" xml:space="preserve">
+        <value>折线</value>
+    </data>
     <data name="Button_TextField" xml:space="preserve">
         <value>文本域</value>
     </data>

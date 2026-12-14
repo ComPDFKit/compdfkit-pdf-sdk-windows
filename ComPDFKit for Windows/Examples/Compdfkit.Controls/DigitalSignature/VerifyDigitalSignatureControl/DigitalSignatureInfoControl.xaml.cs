@@ -51,27 +51,19 @@ namespace ComPDFKit.Controls.PDFControl
             
             if(signature == null)
                 return;
-            SignatureStatus status;
-            CPDFSigner signer = signature.SignerList.First();
-            bool isTrusted = signer.IsCertTrusted;
-            bool isVerified = signer.IsSignVerified;
-            bool notModified = signature.ModifyInfoList.Count == 0;
-            if (isTrusted && isVerified && notModified)
+            Status = SignatureStatusMapper.GetStatus(signature);
+            switch (Status)
             {
-                status = SignatureStatus.Valid;
-                validity = LanguageHelper.SigManager.GetString("Text_Valid");
+                case SignatureStatus.Valid:
+                    validity = LanguageHelper.SigManager.GetString("Text_Valid");
+                    break;
+                case SignatureStatus.Unknown:
+                    validity = LanguageHelper.SigManager.GetString("Text_Unknown");
+                    break;
+                default:
+                    validity = LanguageHelper.SigManager.GetString("Text_Invalid");
+                    break;
             }
-            else if (!isTrusted && isVerified && notModified)
-            {
-                status = SignatureStatus.Unknown;
-                validity = LanguageHelper.SigManager.GetString("Text_Unknown");
-            }
-            else
-            {
-                status = SignatureStatus.Invalid;
-                validity = LanguageHelper.SigManager.GetString("Text_Invalid");
-            }
-            Status = status;
             string signedBy = LanguageHelper.SigManager.GetString("Text_Signer");
             signerName = signature.Name;
             email = DictionaryValueConverter.GetEmailFormDictionary(signature.SignerList.First().CertificateList.Last().SubjectDict);

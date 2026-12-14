@@ -1,3 +1,13 @@
+*** Release Date: Dec 14, 2026 ***
+Version 3.2.0
+- New Features
+1. Added Direct2D rendering for CPDFViewer for faster and smoother page display.
+2. Added AI table editing and AI layout analysis for content editing.
+3. Added out-of-process processing with CPDFWorker for file jobs and AI analysis.
+4. Added PDF standard identification, conversion and validation for PDF/A, PDF/X, PDF/E, PDF/UA, PDF/VT and ZUGFeRD.
+5. Added document attachments, and polygon, polyline and file attachment annotations.
+6. Added invisible signatures, PAdES baseline B/T/LT/LTA signatures, AWS KMS signing, two-phase external signing, RFC 3161 timestamps and signature validation reports.
+
 *** Release Date: Aug 7, 2026 *** 
 Version 3.0.0
 - New Features

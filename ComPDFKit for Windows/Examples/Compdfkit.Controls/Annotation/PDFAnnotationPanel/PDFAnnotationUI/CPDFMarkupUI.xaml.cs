@@ -9,12 +9,12 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using ComPDFKit.Controls.Helper;
 using ComPDFKit.Tool.Help;
-using ComPDFKit.Tool.UndoManger;
+using ComPDFKit.Tool.UndoManager;
 using ComPDFKitViewer.Helper;
 
 namespace ComPDFKit.Controls.PDFControlUI
 {
-    public partial class CPDFMarkupUI : UserControl
+    public partial class CPDFMarkupUI : UserControl, IAnnotNotePanel
     {
         private CPDFAnnotationType currentAnnotationType;
         private AnnotParam annotParam;
@@ -242,5 +242,24 @@ namespace ComPDFKit.Controls.PDFControlUI
             }
             CPDFAnnotationPreviewerControl.DrawMarkUpPreview(GetMarkupData());
         }
-    }
+    
+        private void ClearNotePanelBinding()
+        {
+            markupAnnot = null;
+            viewControl = null;
+        }
+
+        /// <summary>
+        /// 清空批注输入框，同时断开它与上一条注释的绑定。
+        /// </summary>
+        /// <remarks>
+        /// 先断绑定再清文本：文本变化的处理会把内容写回当前绑定的注释，顺序反了会把
+        /// 上一条注释的批注清掉。
+        /// </remarks>
+        public void ClearNoteText()
+        {
+            ClearNotePanelBinding();
+            NoteTextBox.Text = string.Empty;
+        }
+}
 }

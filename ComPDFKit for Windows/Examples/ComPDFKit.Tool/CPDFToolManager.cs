@@ -8,7 +8,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Input;
-using ComPDFKit.Tool.UndoManger;
+using ComPDFKit.Tool.UndoManager;
 using ComPDFKit.PDFAnnotation.Form;
 using ComPDFKitViewer.BaseObject;
 using ComPDFKit.Tool.SettingParam;
@@ -35,6 +35,15 @@ namespace ComPDFKit.Tool
         public event EventHandler<MouseEventObject> MouseMoveHandler;
         public event EventHandler<MouseEventObject> MouseRightButtonDownHandler;
         public event EventHandler<SelectedAnnotData> AnnotDefaultEditedHandler;
+
+        /// <summary>
+        /// 便签的弹出框关闭、内容已经落到注释上时触发。
+        /// </summary>
+        /// <remarks>
+        /// 便签是先建注释、再由用户在弹出框里输入内容，创建那一刻的通知里内容还是空的。
+        /// 宿主要在这一步才能拿到真正的内容去刷新注释列表。
+        /// </remarks>
+        public event EventHandler<AnnotParam> StickyNoteContentChangedHandler;
         public event EventHandler<MultiSelectedData> MulitDefaultEditedHandler;
 
         /// <summary>
@@ -327,6 +336,10 @@ namespace ComPDFKit.Tool
                     break;
                 case ToolType.ContentEdit:
                     viewerTool.SetToolType(ToolType.ContentEdit);
+                    // AI 已勾选时，开始准备页面之前先让宿主确认（AI 子进程读的是已保存的文件）。
+                    viewerTool.ConfirmAIEditOnContentEditStart();
+                    // 页面生命周期归 Viewer：SetCacheEditPage 会在取得编辑准备独占权后、后台
+                    // BeginEdit 之前自己释放旧页面。这里再调 ReleasePages 会和那次后台调用竞争。
                     viewerTool.GetCPDFViewer().SetCacheEditPage(true);
                     viewerTool.RemoveSelectTextData();
                     break;
@@ -345,26 +358,22 @@ namespace ComPDFKit.Tool
 
             if (oldToolType == ToolType.ContentEdit || currentToolType == ToolType.ContentEdit)
             {
-                viewerTool.GetCPDFViewer().GetDocument()?.ReleasePages();
+                CPDFViewer pdfViewer = viewerTool.GetCPDFViewer();
                 //Undo delete logic
-                viewerTool.GetCPDFViewer().UndoManager.ClearHistory();
-                viewerTool.GetCPDFViewer().UpdateVirtualNodes();
-                viewerTool.GetCPDFViewer().UpdateRenderFrame();
+                pdfViewer.UndoManager.ClearHistory();
+                // 退出同理：后台提交在落地前一直持有这些页面，由它负责释放。UpdateVirtualNodes
+                // 会读页面尺寸，文档忙时 Viewer 会挂起并在提交后重放，这里无条件调用即可。
+                pdfViewer.UpdateVirtualNodes();
+                pdfViewer.UpdateRenderFrame();
             }
         }
 
         public CPDFEditArea GetSelectedEditAreaObject(ref int pageIndex)
         {
-            EditAreaObject editAreaObject = viewerTool.GetEditAreaObjectForRect(viewerTool.GetLastSelectedRect());
-            if (editAreaObject == null)
-            {
-                pageIndex = -1;
-            }
-            else
-            {
-                pageIndex = editAreaObject.PageIndex;
-            }
-            return editAreaObject?.cPDFEditArea;
+            // 区域和页号由 Tool 从同一个 EditAreaObject 一并给出，不再各取一半。
+            CPDFEditArea editArea = viewerTool.GetSelectedEditArea(out int selectedPageIndex);
+            pageIndex = selectedPageIndex;
+            return editArea;
         }
 
         /// <summary>
@@ -555,6 +564,8 @@ namespace ComPDFKit.Tool
                     pDFEditHistory.PageIndex = e.PageIndex;
                     pDFEditHistory.EditPage = cPDFEditPage;
                     CRect cRect = cPDFEditAreas[e.MultiObjectIndex[i]].GetFrame();
+                    // 移动前的位置，撤销时要连它一起重画。
+                    pDFEditHistory.AddAffectedRect(DataConversionForWPF.CRectConversionForRect(cRect));
                     if (cPDFEditAreas[e.MultiObjectIndex[i]].Type == CPDFEditType.EditImage)
                     {
                         cRect = (cPDFEditAreas[e.MultiObjectIndex[i]] as CPDFEditImageArea).GetClipRect();
@@ -609,6 +620,9 @@ namespace ComPDFKit.Tool
                     //cRect.right = cRect.right* e.ZoomX;
                     //cRect.bottom = cRect.bottom * e.ZoomY;
                     cPDFEditAreas[e.MultiObjectIndex[i]].SetFrame(cRect);
+                    // 移动后的位置。
+                    pDFEditHistory.AddAffectedRect(DataConversionForWPF.CRectConversionForRect(
+                        cPDFEditAreas[e.MultiObjectIndex[i]].GetFrame()));
                     groupHistory.Histories.Add(pDFEditHistory);
                 }
             }
@@ -958,27 +972,59 @@ namespace ComPDFKit.Tool
                                     Rect PDFRect = DpiHelper.StandardRectToPDFRect(new Rect((mousePoint.X - pageBound.X) / viewerTool.GetCPDFViewer().GetZoom(), (mousePoint.Y - pageBound.Y) / viewerTool.GetCPDFViewer().GetZoom(), stampRect.Width, stampRect.Height));
                                     CRect SaveRect = new CRect((float)PDFRect.Left, (float)PDFRect.Bottom, (float)PDFRect.Right, (float)PDFRect.Top);
 
-                                    CPDFPage docPage = viewerTool.PDFViewer.GetDocument().PageAtIndex(pageindex);
-                                    CPDFEditPage EditPage = docPage.GetEditPage();
-                                    CPDFEditImageArea cPDFEditImageArea = EditPage.CreateNewImageArea(SaveRect, createImagePath, string.Empty);
-                                    if (cPDFEditImageArea == null)
+                                    CPDFDocument imageDocument = viewerTool.PDFViewer.GetDocument();
+                                    CPDFPage docPage = imageDocument != null && imageDocument.IsValid()
+                                        ? imageDocument.PageAtIndex(pageindex)
+                                        : null;
+                                    CPDFEditPage EditPage = docPage != null && docPage.IsValid()
+                                        ? docPage.GetEditPage()
+                                        : null;
+                                    CPDFEditImageArea cPDFEditImageArea = null;
+                                    if (EditPage != null && EditPage.IsValid())
                                     {
-                                        byte[] imageData = null;
-                                        int imageWidth = 0;
-                                        int imageHeight = 0;
-                                        PDFHelp.ImagePathToByte(createImagePath, ref imageData, ref imageWidth, ref imageHeight);
-                                        if (imageData != null && imageWidth > 0 && imageHeight > 0)
+                                        cPDFEditImageArea = EditPage.CreateNewImageArea(SaveRect, createImagePath, string.Empty);
+                                        if (cPDFEditImageArea == null)
                                         {
-                                            cPDFEditImageArea = EditPage.CreateNewImageArea(SaveRect, imageData, imageWidth, imageHeight);
+                                            byte[] imageData = null;
+                                            int imageWidth = 0;
+                                            int imageHeight = 0;
+                                            PDFHelp.ImagePathToByte(createImagePath, ref imageData, ref imageWidth, ref imageHeight);
+                                            if (imageData != null && imageWidth > 0 && imageHeight > 0)
+                                            {
+                                                cPDFEditImageArea = EditPage.CreateNewImageArea(SaveRect, imageData, imageWidth, imageHeight);
+                                            }
                                         }
                                     }
 
-                                    viewerTool.PDFViewer.UpdateRenderFrame(pageindex);
-                                    PDFEditHistory editHistory = new PDFEditHistory();
-                                    editHistory.EditPage = EditPage;
-                                    editHistory.PageIndex = pageindex;
-                                    viewerTool.PDFViewer.UndoManager.AddHistory(editHistory);
-                                    e.IsCreate = true;
+                                    // 优先把新图片补进已有的页面纹理，而不是重渲整页：区域刚由真实
+                                    // 像素创建、矩形已知，正是局部补丁需要的全部信息，而重渲一页
+                                    // 重文档在 200% 下要 1.7 秒，期间页面是空的。
+                                    //
+                                    // 两次 CreateNewImageArea 都失败时什么都没插入，此时打补丁只会
+                                    // 推进编辑代次——每一份该页的缓存渲染都会失效重渲，适得其反。
+                                    if (cPDFEditImageArea != null)
+                                    {
+                                        if (viewerTool.PDFViewer.TryPatchEditPageCache(pageindex, PDFRect))
+                                        {
+                                            // 局部补丁只重渲像素。原来的整页刷新还顺带让 Tool 经
+                                            // SetEditTextRect 重新从 GetEditAreaList() 取一遍编辑区；
+                                            // 少了这一步，字典里留着创建前的包装对象，抬起鼠标时
+                                            // 属性面板拿它去问 SDK 就是野指针。
+                                            viewerTool.SetEditTextRect(viewerTool.PDFViewer.CurrentRenderFrame);
+                                        }
+                                        else
+                                        {
+                                            viewerTool.PDFViewer.UpdateRenderFrame(pageindex);
+                                        }
+
+                                        PDFEditHistory editHistory = new PDFEditHistory();
+                                        editHistory.EditPage = EditPage;
+                                        editHistory.PageIndex = pageindex;
+                                        // 撤销这步时图片已经没了，只能靠这里记下的范围去打局部补丁。
+                                        editHistory.AddAffectedRect(PDFRect);
+                                        viewerTool.PDFViewer.UndoManager.AddHistory(editHistory);
+                                        e.IsCreate = true;
+                                    }
                                 }
                             }
                             else if (createContentEditType == CPDFEditType.EditText)
@@ -1252,14 +1298,14 @@ namespace ComPDFKit.Tool
                         break;
                     case C_ANNOTATION_TYPE.C_ANNOTATION_POLYLINE:
                         {
+                            List<CPoint> cPoints = new List<CPoint>();
+                            foreach (Point item in measurepoints)
+                            {
+                                cPoints.Add(DataConversionForWPF.PointConversionForCPoint(DpiHelper.StandardPointToPDFPoint(item)));
+                            }
+                            (annotation as CPDFPolylineAnnotation).SetPoints(cPoints);
                             if ((annotation as CPDFPolylineAnnotation).IsMeasured())
                             {
-                                List<CPoint> cPoints = new List<CPoint>();
-                                foreach (Point item in measurepoints)
-                                {
-                                    cPoints.Add(DataConversionForWPF.PointConversionForCPoint(DpiHelper.StandardPointToPDFPoint(item)));
-                                }
-                                (annotation as CPDFPolylineAnnotation).SetPoints(cPoints);
                                 (annotation as CPDFPolylineAnnotation).GetPerimeterMeasure().UpdateAnnotMeasure();
                                 PostMeasureInfo(this, annotation);
                             }
@@ -1439,6 +1485,51 @@ namespace ComPDFKit.Tool
                                 }
                             }
                             break;
+                        case C_ANNOTATION_TYPE.C_ANNOTATION_FILEATTACHMENT:
+                            {
+                                // A click places the icon centered on the cursor. Dragging a box goes
+                                // through the common path below instead and scales the icon to it.
+                                Point point = Mouse.GetPosition(viewerTool.PDFViewer);
+                                viewerTool.GetCPDFViewer().GetPointPageInfo(point, out int pageindex, out Rect paintRect, out Rect pageBound);
+                                if (pageindex < 0)
+                                {
+                                    annotation.RemoveAnnot();
+                                    annotation = null;
+                                    return;
+                                }
+
+                                CPDFDocument cPDFDocument = viewerTool.GetCPDFViewer().GetDocument();
+                                CPDFPage cPDFPage = cPDFDocument.PageAtIndex(pageindex);
+                                Point cropPoint = new Point();
+                                if (viewerTool.GetCPDFViewer().GetIsCrop())
+                                {
+                                    CRect cropRect = cPDFPage.GetCropBounds();
+                                    cropPoint.X = DpiHelper.PDFNumToStandardNum(cropRect.left);
+                                    cropPoint.Y = DpiHelper.PDFNumToStandardNum(cropRect.top);
+                                }
+                                double zoom = viewerTool.GetCPDFViewer().GetZoom();
+                                CRect iconRect = annotation.GetRect();
+                                Rect PDFRect = DpiHelper.StandardRectToPDFRect(new Rect(
+                                    (point.X - pageBound.X + (cropPoint.X * zoom)) / zoom,
+                                    (point.Y - pageBound.Y + (cropPoint.Y * zoom)) / zoom,
+                                    iconRect.width(), iconRect.height()));
+                                PDFRect.X = PDFRect.X - iconRect.width() / 2;
+                                PDFRect.Y = PDFRect.Y - iconRect.height() / 2;
+                                annotation.SetRect(new CRect((float)PDFRect.Left, (float)PDFRect.Bottom, (float)PDFRect.Right, (float)PDFRect.Top));
+                                annotation.UpdateAp();
+
+                                FileAttachmentAnnotHistory attachmentHistory = new FileAttachmentAnnotHistory();
+                                attachmentHistory.CurrentParam = ParamConverter.AnnotConverter(cPDFDocument, annotation);
+                                attachmentHistory.Action = HistoryAction.Add;
+                                attachmentHistory.PDFDoc = cPDFDocument;
+                                viewerTool.GetCPDFViewer().UndoManager.AddHistory(attachmentHistory);
+
+                                viewerTool.GetCPDFViewer().UpdateAnnotFrame();
+                                e.IsCreate = true;
+                                e.annotType = createAnnotType;
+                                e.Data = GetAnnotExpandObject(annotation);
+                            }
+                            break;
                         default:
                             break;
                     }
@@ -1571,6 +1662,8 @@ namespace ComPDFKit.Tool
                     viewerTool.GetCPDFViewer().UndoManager.AddHistory(annotHistory);
                 }
 
+                // 空内容的便签被删掉了，列表里那一行也要跟着消失。
+                StickyNoteContentChangedHandler?.Invoke(this, currentParam);
                 return;
             }
             AnnotParam previousParam = ParamConverter.AnnotConverter(viewerTool.GetCPDFViewer().GetDocument(), annotData.Annot);
@@ -1580,6 +1673,7 @@ namespace ComPDFKit.Tool
             annotHistory.Action = HistoryAction.Update;
             annotHistory.PDFDoc = viewerTool.PDFViewer.GetDocument();
             viewerTool.GetCPDFViewer().UndoManager.AddHistory(annotHistory);
+            StickyNoteContentChangedHandler?.Invoke(this, currentParam);
         }
 
         internal void PostMeasureInfo(object sender, CPDFAnnotation rawAnnot)
@@ -2175,17 +2269,8 @@ namespace ComPDFKit.Tool
                                                 break;
                                             case C_ANNOTATION_TYPE.C_ANNOTATION_POLYLINE:
                                                 {
-                                                    bool cansave = true;
-                                                    CPDFPolylineAnnotation PolyAnnotation = (cPDFAnnotation as CPDFPolylineAnnotation);
-                                                    PolyAnnotation?.IsMeasured();
-                                                    if (PolyAnnotation != null)
-                                                    {
-                                                        if (PolyAnnotation.IsMeasured())
-                                                        {
-                                                            cansave = false;
-                                                        }
-                                                    }
-                                                    viewerTool.SetIsCanSave(cansave);
+                                                    // Measured or plain, a polyline collects points until the double click.
+                                                    viewerTool.SetIsCanSave(!(cPDFAnnotation is CPDFPolylineAnnotation));
                                                 }
                                                 break;
                                             default:
@@ -2346,7 +2431,9 @@ namespace ComPDFKit.Tool
 
                             EditAreaObject editAreaObject = viewerTool.GetEditAreaObjectForRect(viewerTool.GetLastSelectedRect());
                             if (pointControlType != PointControlType.None &&
-                                (editAreaObject.cPDFEditArea.Type != CPDFEditType.EditText || pointControlType != PointControlType.Body))
+                                ((editAreaObject.cPDFEditArea.Type != CPDFEditType.EditText &&
+                                  editAreaObject.cPDFEditArea.Type != CPDFEditType.EditAITable) ||
+                                 pointControlType != PointControlType.Body))
                             {
                                 switch (pointControlType)
                                 {

@@ -271,7 +271,7 @@ namespace ComPDFKit.Controls.Comparison
                 int height = (int)pdfPage.PageSize.height;
                 Bitmap bitmap = new Bitmap(width, height, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
                 BitmapData bitmapData = bitmap.LockBits(new Rectangle(0, 0, width, height), ImageLockMode.ReadWrite, bitmap.PixelFormat);
-                pdfPage.RenderPageBitmap(0, 0, width, height, uint.MaxValue, bitmapData.Scan0, 1 , true);
+                ComPDFKit.Controls.Helper.PageRenderHelper.RenderPageBitmap(pdfPage, 0, 0, width, height, uint.MaxValue, bitmapData.Scan0, bitmapData.Stride, 1, true);
                 bitmap.UnlockBits(bitmapData);
                 IntPtr bitmapHandle = bitmap.GetHbitmap();
                 BitmapSource bitmapSource = Imaging.CreateBitmapSourceFromHBitmap(bitmapHandle, IntPtr.Zero, System.Windows.Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());

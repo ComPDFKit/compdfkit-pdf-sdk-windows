@@ -59,7 +59,7 @@ namespace DocumentCompareTest
             CPDFCompareOverlay compareOverlay = new CPDFCompareOverlay(document1, "1-5", document2, "1-5");
             compareOverlay.Compare();
             CPDFDocument comparisonDocument = compareOverlay.ComparisonDocument();
-            string path = outputPath + "\\CompareDocumentTest.pdf";
+            string path = Path.Combine(outputPath, "CompareDocumentTest.pdf");
             if (!comparisonDocument.WriteToFilePath(path))
             {
                 return false;

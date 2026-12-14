@@ -41,6 +41,22 @@ namespace PDFRedactTest
             Console.WriteLine("--------------------");
             #endregion
 
+            #region ErasureRedact
+
+            CPDFDocument document2 = CPDFDocument.InitWithFilePath("CommonFivePage.pdf");
+            if (ErasureRedact(document2))
+            {
+                Console.WriteLine("Erasure redaction done.");
+            }
+            else
+            {
+                Console.WriteLine("Erasure redaction failed.");
+            }
+            document2.Release();
+            Console.WriteLine("--------------------");
+
+            #endregion
+
             Console.WriteLine("Done!");
             Console.WriteLine("--------------------");
 
@@ -57,7 +73,7 @@ namespace PDFRedactTest
             CPDFPage page = document.PageAtIndex(0);
             CPDFRedactAnnotation redact = page.CreateAnnot(C_ANNOTATION_TYPE.C_ANNOTATION_REDACT) as CPDFRedactAnnotation;
             //Set radact rect: cover the title
-            redact.SetRect(new CRect(300, 240, 400, 300));
+            redact.SetRect(new CRect(300, 300, 400, 240));
             //Set overlay text: REDACTED
             redact.SetOverlayText("REDACTED");
 
@@ -79,7 +95,7 @@ namespace PDFRedactTest
             redact.UpdateAp();
             document.ApplyRedaction();
             // Save to pointed path so you can observe the effect.
-            string path = outputPath + "\\RedactTest.pdf";
+            string path = Path.Combine(outputPath, "RedactTest.pdf");
             if (!document.WriteToFilePath(path))
             {
                 return false;
@@ -90,6 +106,38 @@ namespace PDFRedactTest
             //Validation: try to get the text of the covered area
             string str = newDocument.PageAtIndex(0).GetTextPage().GetSelectText(new CPoint(60, 200), new CPoint(560, 250), new CPoint(0, 0));
             Console.WriteLine("Text in the redacted area is: {0}", str); 
+            return true;
+        }
+        /// <summary>
+        /// Erase an area without overlay text or fill color, applying the redaction on the page only
+        /// </summary>
+        /// <param name="document">Regular document with some text</param>
+        /// <returns></returns>
+        static private bool ErasureRedact(CPDFDocument document)
+        {
+            CPDFPage page = document.PageAtIndex(0);
+            CPDFRedactAnnotation redact = page.CreateAnnot(C_ANNOTATION_TYPE.C_ANNOTATION_REDACT) as CPDFRedactAnnotation;
+            redact.SetRect(new CRect(300, 300, 400, 240));
+            redact.UpdateAp();
+
+            // Apply the redaction on this page only.
+            if (!page.ApplyRedaction())
+            {
+                return false;
+            }
+
+            string path = Path.Combine(outputPath, "ErasureRedactTest.pdf");
+            if (!document.WriteToFilePath(path))
+            {
+                return false;
+            }
+            Console.WriteLine("Browse the changed file in " + path);
+
+            // Validation: try to get the text of the erased area
+            CPDFDocument newDocument = CPDFDocument.InitWithFilePath(path);
+            string str = newDocument.PageAtIndex(0).GetTextPage().GetSelectText(new CPoint(300, 240), new CPoint(400, 300), new CPoint(0, 0));
+            Console.WriteLine("Text in the erasure redacted area is: {0}", str);
+            newDocument.Release();
             return true;
         }
     }

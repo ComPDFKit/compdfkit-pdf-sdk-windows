@@ -29,6 +29,8 @@ namespace ComPDFKit.Controls.PDFControl
     public class FileInfoWithRange : INotifyPropertyChanged
     {
         public CPDFDocument Document;
+        /// <summary>The password the file was opened with; the batch job opens the file again.</summary>
+        public string Password;
         public string Name { get; set; }
         public string Path { get; set; }
         public string Size { get; set; }
@@ -171,6 +173,7 @@ namespace ComPDFKit.Controls.PDFControl
                         continue;
                     }
 
+                    string password = null;
                     if (document.IsLocked)
                     {
                         PasswordWindow passwordWindow = new PasswordWindow();
@@ -183,6 +186,7 @@ namespace ComPDFKit.Controls.PDFControl
                             document.Release();
                             continue;
                         } 
+                        password = passwordWindow.Password;
                     }
 
                     List<int> pageRangeList = new List<int>();
@@ -194,6 +198,7 @@ namespace ComPDFKit.Controls.PDFControl
                     FileInfoDataList.Add(new FileInfoWithRange
                     {
                         Document = document,
+                        Password = password,
                         Name = document.FileName,
                         Size = CommonHelper.GetFileSize(filePath),
                         Path = document.FilePath,
