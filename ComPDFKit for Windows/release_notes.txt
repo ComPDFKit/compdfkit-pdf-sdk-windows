@@ -1,3 +1,44 @@
+*** Release Date: Dec 16, 2026 ***
+Version 3.4.0
+- New Features
+1. Added Canvas APIs to create PDFs and draw in front of or behind existing page content. Supported elements include text, images, paths, gradients, and links.
+2. Added APIs to edit document properties, synchronize the Info dictionary with XMP metadata, and set the output PDF version.
+3. Added APIs to configure the initial page view, page layout, and viewer preferences, and to manage named destinations and page labels.
+4. Added batch comparison for selected page pairs. Applications can retrieve differences or generate a separate comparison PDF with custom highlight colors without modifying the source documents.
+5. Added page rotation and matrix transformations with clipping when rendering into caller-provided memory buffers.
+6. Added per-page progress notifications and cancellation support for both standard and Mixed Raster Content (MRC) compression.
+7. Added CPDFSDKVerifier.TryTerminate() to shut down the SDK when it is no longer in use. If the SDK is busy, the method returns false and leaves the SDK running.
+
+- Compatibility Notes
+1. Use matching 3.4.0 versions of ComPDFKit.NET.dll and ComPDFKitNative.dll. Earlier native libraries lack the entry points required by the new APIs.
+2. Commit pending drawings and close page canvases before saving the document or adding, removing, or reordering pages.
+
+*** Release Date: Dec 8, 2026 ***
+Version 3.3.0
+- New Features
+1. Added a unified PDF standard validation API that reports the overall conformance result and individual findings.
+2. Added APIs to read and update form field properties, export selected annotations and form fields to XFDF or FDF, and import or export custom form fields by name using XFDF.
+3. Added text-based redaction workflows to find matches, mark and apply redactions, and check for remaining matches.
+4. Added page-level search and replace APIs for content editing, with support for previewing matches and applying selected replacements.
+5. Added per-image-type compression settings and Mixed Raster Content (MRC) compression for scanned PDFs.
+6. Added page rendering into caller-provided memory buffers, including progressive rendering.
+7. Expanded digital signature workflows with offline timestamp requests and responses, external signing sessions, and additional signature validation and long-term validation (LTV) options.
+8. Expanded access to document attachments and files embedded in file attachment annotations.
+
+- Performance Improvements
+1. Reduced memory copying during page rendering in CPDFViewer.
+2. Improved viewer responsiveness by deferring rendering resource initialization until after the first frame and allowing AI editing preparation to wait until scrolling stops.
+
+- Issues Addressed
+1. Fixed incorrect display of Chinese characters in digital signature certificate fields.
+2. Fixed incorrect encoding of Chinese characters when setting URI actions.
+3. Fixed an exception when retrieving a signature widget from a page with no annotations.
+4. Fixed an issue where partially rendered pages could be cached if the page was released during rendering.
+
+- Compatibility Notes
+1. CPDFDocument.GetLastStandardConversionFailure() now returns the CPDFStandardConversionFailureCode enum instead of a CPDFStandardConversionFailure object. Update callers that read Code or Message on the old object. The API no longer returns a failure message.
+2. ValidatePDFE and ValidatePDFUA retain their signatures, but their reported findings may differ from those in 3.2 because they now use the unified validation engine.
+
 *** Release Date: Dec 14, 2026 ***
 Version 3.2.0
 - New Features

@@ -139,6 +139,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "SignatureTwoPhaseTest", "Si
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "SignatureTwoPhaseTest", "SignatureTwoPhaseTest\CS\SignatureTwoPhaseTest.csproj", "{4254CA3A-0820-486B-9C58-C345636662FD}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CanvasTest", "CanvasTest\CS\CanvasTest.csproj", "{AD8888A5-7812-4C0A-A5C2-8FEE8D0A026B}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -182,9 +184,13 @@ Global
 		{D49A54DE-672B-40D7-9B87-D6EF6EE2B572}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{D49A54DE-672B-40D7-9B87-D6EF6EE2B572}.Release|Any CPU.Build.0 = Release|Any CPU
 		{B0B190B1-C6AA-42CF-9469-4B90B0E8F051}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{AD8888A5-7812-4C0A-A5C2-8FEE8D0A026B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{B0B190B1-C6AA-42CF-9469-4B90B0E8F051}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{AD8888A5-7812-4C0A-A5C2-8FEE8D0A026B}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{B0B190B1-C6AA-42CF-9469-4B90B0E8F051}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{AD8888A5-7812-4C0A-A5C2-8FEE8D0A026B}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{B0B190B1-C6AA-42CF-9469-4B90B0E8F051}.Release|Any CPU.Build.0 = Release|Any CPU
+		{AD8888A5-7812-4C0A-A5C2-8FEE8D0A026B}.Release|Any CPU.Build.0 = Release|Any CPU
 		{F8E91981-3B7C-4B58-854B-37B314EB977E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{F8E91981-3B7C-4B58-854B-37B314EB977E}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{F8E91981-3B7C-4B58-854B-37B314EB977E}.Release|Any CPU.ActiveCfg = Release|Any CPU

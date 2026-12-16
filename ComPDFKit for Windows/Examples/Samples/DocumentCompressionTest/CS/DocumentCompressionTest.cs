@@ -1,6 +1,7 @@
 ﻿using ComPDFKit.PDFDocument;
 using System;
 using System.IO;
+using System.Threading;
 
 namespace DocumentCompressionTest
 {
@@ -88,6 +89,42 @@ namespace DocumentCompressionTest
             else
             {
                 Console.WriteLine("Comprehensive compression failed.");
+            }
+
+            document.Release();
+            Console.WriteLine("--------------------");
+
+            #endregion
+
+            #region Sample 5: Compression Parameters with Progress and Cancellation
+
+            document = CPDFDocument.InitWithFilePath("DocumentCompression.pdf");
+
+            if (CompressWithProgressAndCancellation(document))
+            {
+                Console.WriteLine("Compression with progress and cancellation done.");
+            }
+            else
+            {
+                Console.WriteLine("Compression with progress and cancellation failed.");
+            }
+
+            document.Release();
+            Console.WriteLine("--------------------");
+
+            #endregion
+
+            #region Sample 6: MRC Compression
+
+            document = CPDFDocument.InitWithFilePath("DocumentCompression.pdf");
+
+            if (CompressWithMrc(document))
+            {
+                Console.WriteLine("MRC compression done.");
+            }
+            else
+            {
+                Console.WriteLine("MRC compression failed.");
             }
 
             document.Release();
@@ -273,6 +310,91 @@ namespace DocumentCompressionTest
                 return false;
             }
 
+            Console.WriteLine("Browse the compressed file in " + outputFilePath);
+            return true;
+        }
+
+        /// <summary>
+        /// Compress with per-image-class parameters, report progress page by page, and cancel
+        /// with a CancellationToken. A second run cancels on purpose after the first page.
+        /// </summary>
+        /// <param name="document">PDF document to compress</param>
+        /// <returns>True if compression succeeded</returns>
+        static public bool CompressWithProgressAndCancellation(CPDFDocument document)
+        {
+            string outputFilePath = Path.Combine(outputPath, "CompressWithCallbacksTest.pdf");
+
+            // A new parameter object holds the SDK defaults; change only what you need.
+            CPDFCompressParams parameters = new CPDFCompressParams();
+            parameters.Color.UpperPpi = 225;
+            parameters.Color.TargetPpi = 150;
+            parameters.Color.Compression = CPDF_COMP_ALG.COMP_ALG_JPEG;
+            parameters.Color.Quality = 60;
+            parameters.KeepOriginalWhenLarger = true;
+
+            // The callback runs on the compressing thread before each page starts, with the zero-based
+            // page index. Do not access the document from the callback; it stays locked until compression returns.
+            CPDFCompressResult result;
+            using (CancellationTokenSource cts = new CancellationTokenSource())
+            {
+                result = document.CompressToFilePath(outputFilePath, parameters,
+                    pageIndex =>
+                    {
+                        if (pageIndex % 10 == 0)
+                        {
+                            Console.WriteLine("Compressing page {0}...", pageIndex + 1);
+                        }
+                    },
+                    cts.Token);
+            }
+
+            if (!result.Success)
+            {
+                return false;
+            }
+            Console.WriteLine("Pages processed: {0}, kept original: {1}, time: {2} ms",
+                result.PagesProcessed, result.KeptOriginal,
+                (result.StepsMicroseconds + result.SaveMicroseconds) / 1000);
+            Console.WriteLine("Browse the compressed file in " + outputFilePath);
+
+            // Cancellation is cooperative: compression stops at the next check and writes no output file.
+            string cancelledFilePath = Path.Combine(outputPath, "CompressCancelledTest.pdf");
+            using (CancellationTokenSource cts = new CancellationTokenSource())
+            {
+                CPDFCompressResult cancelled = document.CompressToFilePath(cancelledFilePath, parameters,
+                    pageIndex => cts.Cancel(),
+                    cts.Token);
+                Console.WriteLine("Cancelled: {0}, output written: {1}", cancelled.Cancelled, cancelled.Success);
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// MRC (mixed raster content) compression: split each scanned page into a text mask and
+        /// color layers and encode them separately. It suits scanned documents. A page that fails
+        /// the quality or size checks falls back to plain image compression.
+        /// </summary>
+        /// <param name="document">PDF document to compress</param>
+        /// <returns>True if compression succeeded</returns>
+        static public bool CompressWithMrc(CPDFDocument document)
+        {
+            string outputFilePath = Path.Combine(outputPath, "MrcCompressionTest.pdf");
+
+            // A new parameter object holds the SDK defaults; change only what you need.
+            CPDFMrcCompressParams parameters = new CPDFMrcCompressParams();
+            parameters.Mrc.BackgroundPpi = 100;
+            parameters.Mrc.ColorLayerCompression = CPDF_COMP_ALG.COMP_ALG_JPEG;
+
+            CPDFCompressResult result = document.CompressWithMrcToFilePath(outputFilePath, parameters);
+            if (!result.Success)
+            {
+                return false;
+            }
+            if (result.MrcOptionsAdjusted)
+            {
+                Console.WriteLine("Some MRC options were invalid and replaced with defaults.");
+            }
+            Console.WriteLine("Pages processed: {0}, kept original: {1}", result.PagesProcessed, result.KeptOriginal);
             Console.WriteLine("Browse the compressed file in " + outputFilePath);
             return true;
         }

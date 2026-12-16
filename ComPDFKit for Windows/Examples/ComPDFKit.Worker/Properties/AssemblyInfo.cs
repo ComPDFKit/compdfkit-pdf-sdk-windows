@@ -9,5 +9,5 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyCopyright("Copyright © 2014-2026 PDF Technologies, Inc. All Rights Reserved.")]
 [assembly: ComVisible(false)]
 // Same version as ComPDFKit.NET.dll; the worker refuses an SDK of another version anyway.
-[assembly: AssemblyVersion("3.2.0.0")]
-[assembly: AssemblyFileVersion("3.2.0.0")]
+[assembly: AssemblyVersion("3.4.0.0")]
+[assembly: AssemblyFileVersion("3.4.0.0")]

@@ -1,4 +1,6 @@
 ﻿using ComPDFKit.Import;
+using ComPDFKit.PDFCanvas;
+using System.Runtime.InteropServices;
 using ComPDFKit.PDFDocument;
 using ComPDFKit.PDFPage;
 using System;
@@ -32,6 +34,9 @@ namespace PDFToImageTest
 
             PDFPageToImage(document);
             PDFToImage2(document);
+            RenderPageToBufferWithRotation(document);
+            RenderPageToBufferWithMatrix(document);
+            document.Release();
             Console.WriteLine("--------------------");
             Console.WriteLine("Done!");
             Console.WriteLine("--------------------");
@@ -42,6 +47,79 @@ namespace PDFToImageTest
         private static void PDFToImage2(CPDFDocument document)
         {
             document.PdfToImage("1", outputPath);
+        }
+
+        /// <summary>
+        /// Render the first page into unmanaged memory, rotated 90 degrees clockwise.
+        /// </summary>
+        static private bool RenderPageToBufferWithRotation(CPDFDocument document)
+        {
+            CPDFPage pdfPage = document.PageAtIndex(0);
+            CSize pageSize = document.GetPageSize(0);
+
+            // Rotated by 90 degrees, the bitmap is as wide as the page is tall. 1 point = 1 pixel here.
+            int width = (int)pageSize.height;
+            int height = (int)pageSize.width;
+            int stride = width * 4;
+            IntPtr buffer = Marshal.AllocHGlobal(stride * height);
+            try
+            {
+                // flag 1 renders annotations; the last argument is the number of 90-degree clockwise turns.
+                if (!pdfPage.RenderPageBitmapToBuffer(0, 0, width, height, 0xFFFFFFFF, buffer, stride, 1, true, 1))
+                {
+                    Console.WriteLine("Render with rotation failed.");
+                    return false;
+                }
+                return SaveBgraBuffer(buffer, width, height, stride, "RenderRotatedTest.png");
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(buffer);
+            }
+        }
+
+        /// <summary>
+        /// Render the top-left quarter of the first page at twice its size with a transformation matrix.
+        /// </summary>
+        static private bool RenderPageToBufferWithMatrix(CPDFDocument document)
+        {
+            CPDFPage pdfPage = document.PageAtIndex(0);
+            CSize pageSize = document.GetPageSize(0);
+
+            // The output has the size of the whole page; the matrix scales the page by 2, so only
+            // its top-left quarter fits. Page coordinates start at the top-left corner, Y pointing down.
+            int width = (int)pageSize.width;
+            int height = (int)pageSize.height;
+            int stride = width * 4;
+            CPDFCanvasMatrix matrix = new CPDFCanvasMatrix { A = 2, D = 2 };
+            CRect clip = new CRect(0, height, width, 0);
+            IntPtr buffer = Marshal.AllocHGlobal(stride * height);
+            try
+            {
+                if (!pdfPage.RenderPageBitmapWithMatrixToBuffer(width, height, matrix, clip, 0xFFFFFFFF, buffer, stride, 1, true))
+                {
+                    Console.WriteLine("Render with matrix failed.");
+                    return false;
+                }
+                return SaveBgraBuffer(buffer, width, height, stride, "RenderMatrixTest.png");
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(buffer);
+            }
+        }
+
+        /// <summary>
+        /// Save a BGRA buffer as a PNG file.
+        /// </summary>
+        static private bool SaveBgraBuffer(IntPtr buffer, int width, int height, int stride, string fileName)
+        {
+            WriteableBitmap bitmap = new WriteableBitmap(width, height, 72, 72, PixelFormats.Bgra32, null);
+            bitmap.WritePixels(new Int32Rect(0, 0, width, height), buffer, stride * height, stride);
+            string path = Path.Combine(outputPath, fileName);
+            SaveWriteableBitmapAsPng(bitmap, path);
+            Console.WriteLine("PNG image saved in {0}", path);
+            return true;
         }
 
         static private void SaveWriteableBitmapAsPng(WriteableBitmap writeableBitmap, string fileName)

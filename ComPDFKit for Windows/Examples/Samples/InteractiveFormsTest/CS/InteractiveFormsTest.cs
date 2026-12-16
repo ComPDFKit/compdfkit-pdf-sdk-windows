@@ -35,6 +35,19 @@ namespace InteractiveFormsTest
             {
                 Console.WriteLine("Create forms failed."); 
             }
+            document.Release();
+            Console.WriteLine("--------------------");
+
+            document = CPDFDocument.InitWithFilePath("CommonFivePage.pdf");
+            if (EditFormFieldProperties(document))
+            {
+                Console.WriteLine("Edit form field properties done.");
+            }
+            else
+            {
+                Console.WriteLine("Edit form field properties failed.");
+            }
+            document.Release();
             Console.WriteLine("--------------------");
             Console.WriteLine("Done");
             Console.WriteLine("--------------------");
@@ -192,6 +205,105 @@ namespace InteractiveFormsTest
             }
             Console.WriteLine("Browse the changed file in " + path);
 
+            return true;
+        }
+
+        /// <summary>
+        /// Read and write form field properties: visibility, alignment, rotation, trigger actions,
+        /// required flag, default values, password, comb, maximum length, button captions and highlight mode.
+        /// Every Set method returns false on failure; call UpdateFormAp afterwards to redraw the field.
+        /// </summary>
+        static private bool EditFormFieldProperties(CPDFDocument document)
+        {
+            CPDFPage page = document.PageAtIndex(0);
+
+            // Text field: a 6-digit code spread over 6 evenly spaced cells, centered, required.
+            CPDFTextWidget codeField = page.CreateWidget(C_WIDGET_TYPE.WIDGET_TEXTFIELD) as CPDFTextWidget;
+            codeField.SetRect(new CRect(28, 75, 235, 45));
+            codeField.SetFieldName("VerificationCode");
+            codeField.SetWidgetBorderRGBColor(new byte[] { 0, 0, 0 });
+            if (!codeField.SetMaxLength(6) || !codeField.SetComb(true))
+            {
+                return false;
+            }
+            codeField.SetTextAlignment(C_TEXT_ALIGNMENT.ALIGNMENT_CENTER);
+            codeField.SetIsRequired(true);
+            codeField.SetText("123456");
+            codeField.UpdateFormAp();
+            Console.WriteLine("Code field: max length {0}, comb {1}, required {2}",
+                codeField.GetMaxLength(), codeField.GetComb(), codeField.GetIsRequired());
+
+            // Password field shown on screen but not printed.
+            CPDFTextWidget passwordField = page.CreateWidget(C_WIDGET_TYPE.WIDGET_TEXTFIELD) as CPDFTextWidget;
+            passwordField.SetRect(new CRect(28, 120, 235, 90));
+            passwordField.SetFieldName("Password");
+            passwordField.SetWidgetBorderRGBColor(new byte[] { 0, 0, 0 });
+            passwordField.SetPassword(true);
+            passwordField.SetVisibility(CPDFWidgetVisibility.VisibleNoPrint);
+            passwordField.UpdateFormAp();
+
+            // Text field whose content is rotated by 90 degrees. SetWidgetRotation takes degrees,
+            // while UpdateFormAp takes 0, 1, 2 or 3 quarter turns.
+            CPDFTextWidget verticalField = page.CreateWidget(C_WIDGET_TYPE.WIDGET_TEXTFIELD) as CPDFTextWidget;
+            verticalField.SetRect(new CRect(250, 200, 280, 45));
+            verticalField.SetFieldName("Vertical");
+            verticalField.SetWidgetBorderRGBColor(new byte[] { 0, 0, 0 });
+            verticalField.SetText("Vertical");
+            verticalField.SetWidgetRotation(90);
+            verticalField.UpdateFormAp();
+
+            // Check box and radio button: export value and state after a form reset.
+            CPDFCheckBoxWidget checkBox = page.CreateWidget(C_WIDGET_TYPE.WIDGET_CHECKBOX) as CPDFCheckBoxWidget;
+            checkBox.SetRect(new CRect(28, 160, 48, 140));
+            checkBox.SetFieldName("Agree");
+            checkBox.SetWidgetBorderRGBColor(new byte[] { 0, 0, 0 });
+            checkBox.SetExportValue("Yes");
+            checkBox.SetDefaultChecked(true);
+            checkBox.UpdateFormAp();
+
+            CPDFRadioButtonWidget radioButton = page.CreateWidget(C_WIDGET_TYPE.WIDGET_RADIOBUTTON) as CPDFRadioButtonWidget;
+            radioButton.SetRect(new CRect(58, 160, 78, 140));
+            radioButton.SetFieldName("Choice");
+            radioButton.SetWidgetBorderRGBColor(new byte[] { 0, 0, 0 });
+            radioButton.SetDefaultSelected(true);
+            radioButton.UpdateFormAp();
+
+            // Combo box: default value and default selection after a form reset.
+            CPDFComboBoxWidget comboBox = page.CreateWidget(C_WIDGET_TYPE.WIDGET_COMBOBOX) as CPDFComboBoxWidget;
+            comboBox.SetRect(new CRect(28, 220, 235, 190));
+            comboBox.SetFieldName("City");
+            comboBox.SetWidgetBorderRGBColor(new byte[] { 0, 0, 0 });
+            comboBox.AddOptionItem(0, "BJ", "Beijing");
+            comboBox.AddOptionItem(1, "SH", "Shanghai");
+            comboBox.SetDefaultValue("SH");
+            comboBox.SetDefaultSelectedItems(1);
+            comboBox.UpdateFormAp();
+            Console.WriteLine("Combo box default value: {0}", comboBox.GetDefaultValue());
+
+            // Push button: captions per state are shown with the Push highlight mode.
+            CPDFPushButtonWidget pushButton = page.CreateWidget(C_WIDGET_TYPE.WIDGET_PUSHBUTTON) as CPDFPushButtonWidget;
+            pushButton.SetRect(new CRect(28, 280, 150, 240));
+            pushButton.SetFieldName("Website");
+            pushButton.SetWidgetBorderRGBColor(new byte[] { 0, 0, 0 });
+            pushButton.SetWidgetBgRGBColor(new byte[] { 180, 180, 220 });
+            pushButton.SetHighlightMode(CPDFButtonHighlightMode.Push);
+            pushButton.SetButtonCaption(CPDFButtonCaptionState.Normal, "Website");
+            pushButton.SetButtonCaption(CPDFButtonCaptionState.Rollover, "Open");
+            pushButton.SetButtonCaption(CPDFButtonCaptionState.Down, "Opening");
+
+            // The field stores a copy of the action; the caller keeps its own object.
+            CPDFUriAction uriAction = new CPDFUriAction();
+            uriAction.SetUri("https://www.compdf.com/");
+            pushButton.SetAction(CPDFFormActionTrigger.MouseUp, uriAction);
+            pushButton.UpdateFormAp();
+            Console.WriteLine("Button action on mouse up: {0}", pushButton.GetAction(CPDFFormActionTrigger.MouseUp) != null);
+
+            string path = Path.Combine(outputPath, "FormFieldPropertiesTest.pdf");
+            if (!document.WriteToFilePath(path))
+            {
+                return false;
+            }
+            Console.WriteLine("Browse the changed file in " + path);
             return true;
         }
 

@@ -15,8 +15,21 @@ Module PDFATest
             Directory.CreateDirectory(outputPath)
         End If
 
+        ' PDF/A-1a
+        ' Re-save a tagged document that already conforms to PDF/A-1a.
+        Dim document As CPDFDocument = CPDFDocument.InitWithFilePath("PDF-A-1a-Text.pdf")
+
+        If ConvertToPDFA1a(document) Then
+            Console.WriteLine("Convert to PDF/A-1a done.")
+        Else
+            Console.WriteLine("Convert to PDF/A-1a failed.")
+        End If
+
+        document.Release()
+        Console.WriteLine("--------------------")
+
         ' PDF/A-1b
-        Dim document As CPDFDocument = CPDFDocument.InitWithFilePath("CommonFivePage.pdf")
+        document = CPDFDocument.InitWithFilePath("CommonFivePage.pdf")
 
         If CovertToPDFA1b(document) Then
             Console.WriteLine("Convert to PDF/A-1b done.")
@@ -76,6 +89,17 @@ Module PDFATest
 
         Console.ReadLine()
     End Sub
+
+    ' Save PDF as PDFA1a
+    Public Function ConvertToPDFA1a(document As CPDFDocument) As Boolean
+        Dim convertToPDFA1aPath As String = Path.Combine(outputPath, "ConvertToPDFA1aTest.pdf")
+        If Not document.WritePDFAToFilePath(CPDFType.CPDFTypePDFA1a, convertToPDFA1aPath) Then
+            Return False
+        End If
+
+        Console.WriteLine("Browse the changed file in " & convertToPDFA1aPath)
+        Return True
+    End Function
 
     ' Save PDF as PDFA1b
     Public Function CovertToPDFA1b(document As CPDFDocument) As Boolean

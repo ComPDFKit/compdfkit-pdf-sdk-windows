@@ -22,9 +22,26 @@ namespace PDFATest
             }
             #endregion
 
+            #region PDF/A-1a
+
+            // Re-save a tagged document that already conforms to PDF/A-1a.
+            CPDFDocument document = CPDFDocument.InitWithFilePath("PDF-A-1a-Text.pdf");
+
+            if (ConvertToPDFA1a(document))
+            {
+                Console.WriteLine("Convert to PDF/A-1a done.");
+            }
+            else
+            {
+                Console.WriteLine("Convert to PDF/A-1a failed.");
+            }
+            document.Release();
+            Console.WriteLine("--------------------");
+            #endregion
+
             #region PDF/A-1b
 
-            CPDFDocument document = CPDFDocument.InitWithFilePath("CommonFivePage.pdf");
+            document = CPDFDocument.InitWithFilePath("CommonFivePage.pdf");
 
             if (CovertToPDFA1b(document))
             {
@@ -104,6 +121,22 @@ namespace PDFATest
             Console.WriteLine("--------------------");
 
             Console.ReadLine();
+        }
+
+        /// <summary>
+        /// Save PDF as PDFA1a
+        /// </summary>
+        /// <param name="document">Regular document</param>
+        static public bool ConvertToPDFA1a(CPDFDocument document)
+        {
+            string convertToPDFA1aPath = Path.Combine(outputPath, "ConvertToPDFA1aTest.pdf");
+            if (!document.WritePDFAToFilePath(CPDFType.CPDFTypePDFA1a, convertToPDFA1aPath))
+            {
+                return false;
+            }
+
+            Console.WriteLine("Browse the changed file in " + convertToPDFA1aPath);
+            return true;
         }
 
         /// <summary>

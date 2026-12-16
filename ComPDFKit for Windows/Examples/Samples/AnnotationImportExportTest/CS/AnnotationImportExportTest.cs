@@ -1,6 +1,10 @@
-﻿using ComPDFKit.PDFDocument;
+﻿using ComPDFKit.PDFAnnotation;
+using ComPDFKit.PDFAnnotation.Form;
+using ComPDFKit.PDFDocument;
 using System;
+using System.Collections.Generic;
 using System.IO; 
+using System.Linq;
 
 namespace AnnotationImportExportTest
 {
@@ -49,6 +53,22 @@ namespace AnnotationImportExportTest
                 Console.WriteLine("Import annotaiton done.");
             }
 
+            Console.WriteLine("--------------------");
+
+            #endregion
+
+            #region Sample 3: Export Specific Annotations
+
+            annotationsDocument = CPDFDocument.InitWithFilePath("Annotations.pdf");
+            if (ExportSpecificAnnotations(annotationsDocument))
+            {
+                Console.WriteLine("Export specific annotations done.");
+            }
+            else
+            {
+                Console.WriteLine("Export specific annotations failed.");
+            }
+            annotationsDocument.Release();
             Console.WriteLine("--------------------");
             
             #endregion
@@ -99,6 +119,42 @@ namespace AnnotationImportExportTest
                 return false;
             }
             Console.WriteLine("Browse the changed file in " + path); 
+            return true;
+        }
+
+        /// <summary>
+        ///  Export only some annotations, to memory or to a file, as XFDF or FDF.
+        ///  The annotations must belong to the document; form fields have their own export methods.
+        /// </summary>
+        /// <param name="document">A document with multiple annotations</param>
+        /// <returns></returns>
+        static private bool ExportSpecificAnnotations(CPDFDocument document)
+        {
+            List<CPDFAnnotation> annotations = document.PageAtIndex(0).GetAnnotations()
+                .Where(annotation => !(annotation is CPDFWidget)).ToList();
+            if (annotations.Count == 0)
+            {
+                return false;
+            }
+
+            // One annotation to memory, as XFDF.
+            CPDFXFDFError error = document.ExportAnnotationToXFDF(annotations[0], out byte[] xfdfData);
+            if (error != CPDFXFDFError.Success)
+            {
+                Console.WriteLine("Export failed: " + error);
+                return false;
+            }
+            Console.WriteLine("First annotation exported as {0} bytes of XFDF", xfdfData.Length);
+
+            // The annotations of the first page to a file, as FDF.
+            var path = Path.Combine(outputPath, "ExportSpecificAnnotationsTest.fdf");
+            error = document.ExportAnnotationsToXFDFFile(annotations, path, CPDFFDFFormat.FDF);
+            if (error != CPDFXFDFError.Success)
+            {
+                Console.WriteLine("Export failed: " + error);
+                return false;
+            }
+            Console.WriteLine("{0} annotations exported to {1}", annotations.Count, path);
             return true;
         }
     }

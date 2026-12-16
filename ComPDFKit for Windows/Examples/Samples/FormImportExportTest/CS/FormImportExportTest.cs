@@ -1,5 +1,10 @@
-﻿using ComPDFKit.PDFDocument;
+﻿using ComPDFKit.Import;
+using ComPDFKit.PDFAnnotation;
+using ComPDFKit.PDFAnnotation.Form;
+using ComPDFKit.PDFDocument;
+using ComPDFKit.PDFPage;
 using System;
+using System.Collections.Generic;
 using System.IO;
 
 namespace FormImportExportTest
@@ -91,6 +96,24 @@ namespace FormImportExportTest
             else
             {
                 Console.WriteLine("Export and verify XFDF failed.");
+            }
+
+            document.Release();
+            Console.WriteLine("--------------------");
+
+            #endregion
+
+            #region Sample 5: Export Specific Form Fields
+
+            document = CPDFDocument.InitWithFilePath("CommonFivePage.pdf");
+
+            if (ExportSpecificFormFields(document))
+            {
+                Console.WriteLine("Export specific form fields done.");
+            }
+            else
+            {
+                Console.WriteLine("Export specific form fields failed.");
             }
 
             document.Release();
@@ -214,6 +237,64 @@ namespace FormImportExportTest
             long fileSize = new FileInfo(xfdfPath).Length;
             Console.WriteLine("Exported XFDF file: " + xfdfPath);
             Console.WriteLine("File size: " + fileSize + " bytes");
+
+            return true;
+        }
+
+        /// <summary>
+        /// Export only some form fields, in one of two representations:
+        /// - ExportField*: the standard representation (field names and values), readable by other PDF readers.
+        /// - ExportCustomWidget*: the SDK representation that keeps extended properties such as position and style.
+        /// </summary>
+        /// <param name="document">PDF document to add form fields to and export from</param>
+        /// <returns>True if all exports succeeded</returns>
+        static public bool ExportSpecificFormFields(CPDFDocument document)
+        {
+            CPDFPage page = document.PageAtIndex(0);
+
+            // Fields exported in the standard representation must be named.
+            CPDFTextWidget nameField = page.CreateWidget(C_WIDGET_TYPE.WIDGET_TEXTFIELD) as CPDFTextWidget;
+            nameField.SetRect(new CRect(28, 75, 235, 45));
+            nameField.SetFieldName("Name");
+            nameField.SetText("ComPDFKit");
+            nameField.UpdateFormAp();
+
+            CPDFCheckBoxWidget agreeField = page.CreateWidget(C_WIDGET_TYPE.WIDGET_CHECKBOX) as CPDFCheckBoxWidget;
+            agreeField.SetRect(new CRect(28, 110, 48, 90));
+            agreeField.SetFieldName("Agree");
+            agreeField.SetChecked(true);
+            agreeField.UpdateFormAp();
+
+            List<CPDFWidget> widgets = new List<CPDFWidget> { nameField, agreeField };
+
+            // One field, names and values, to memory.
+            CPDFXFDFError error = document.ExportFieldToXFDF(nameField, out byte[] fieldData);
+            if (error != CPDFXFDFError.Success)
+            {
+                Console.WriteLine("Export failed: " + error);
+                return false;
+            }
+            Console.WriteLine("Field \"Name\" exported as {0} bytes of XFDF", fieldData.Length);
+
+            // Several fields, names and values, to an FDF file.
+            string fieldsPath = Path.Combine(outputPath, "ExportFieldsTest.fdf");
+            error = document.ExportFieldsToXFDFFile(widgets, fieldsPath, CPDFFDFFormat.FDF);
+            if (error != CPDFXFDFError.Success)
+            {
+                Console.WriteLine("Export failed: " + error);
+                return false;
+            }
+            Console.WriteLine("Fields exported to " + fieldsPath);
+
+            // Several fields with their complete properties, to an XFDF file.
+            string widgetsPath = Path.Combine(outputPath, "ExportCustomWidgetsTest.xfdf");
+            error = document.ExportCustomWidgetsToXFDFFile(widgets, widgetsPath);
+            if (error != CPDFXFDFError.Success)
+            {
+                Console.WriteLine("Export failed: " + error);
+                return false;
+            }
+            Console.WriteLine("Fields with complete properties exported to " + widgetsPath);
 
             return true;
         }
